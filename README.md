@@ -4,6 +4,29 @@ A working, clickable prototype of Sailboard as a **proactive banking copilot** r
 
 There is no build step and there are no dependencies: plain HTML, CSS and JavaScript.
 
+## Versions
+
+| Version | Where | What |
+|---|---|---|
+| **v3 (latest, dark mode)** | [`v3/index.html`](v3/index.html) | Login → client list → new-client onboarding → client page with a left taskbar (Overview · Actionables · Data Hub) and a toggleable copilot panel on the right |
+| v2 | [`index.html`](index.html) (root) | Light-mode copilot prototype, described below |
+
+### v3: what changed (second round of feedback)
+
+- **Journey.** Login, then the client list (with a *Created on* column), then **New client** on the right. The new-client drawer runs the onboarding loop in three steps:
+  1. Name, website, mandate goal (banker brief) and files to upload.
+  2. Connectors.
+  3. Pop-up questions.
+
+  Submitting creates the client and redirects to its page.
+- **Left taskbar.** Overview, Actionables and Data Hub. **Right:** the agent copilot, which you can open or close at any time. It has a greeting, suggested asks and a chat box.
+- **Overview.** The current profile, kept as-is. People moved into Overview, along with the company profile **questions to ask** (tag to a person, then approve and send). Gaps are split into **Information gaps** and **Process gaps**. Value chains, Metrics and Diligence are sub-tabs.
+- **Actionables.** A simplified, filterable table (Information gaps / Process gaps / Clarifying questions / Meeting prep). Each item opens to show its owner, docs to read, questions to ask, a meeting prep checklist, clarifying questions and **Append document to Data Hub**.
+- **Verification loop.** An answer only counts once a **meeting transcript** confirms it. *Mark answered* sets the item to *Awaiting transcript*. Picking an existing transcript or uploading one appends the transcript to the Data Hub and marks the item *Verified*.
+- **Data Hub.** Every document uploaded to date, with filters for type and source, search, and an *Added on* column. Click any document to see its content. Uploaded `.txt`, `.md` and `.csv` files show their text; other formats are registered but have no preview in this demo.
+
+Sign-in is demo-only: any email works, no password is needed, and all state stays in the browser's `localStorage` under its own key (`sailboard-v3-state`).
+
 ## Run it
 
 - **Locally:** open `index.html` in a browser, or serve the folder:
