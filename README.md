@@ -8,9 +8,24 @@ There is no build step and there are no dependencies: plain HTML, CSS and JavaSc
 
 | Version | Where | What |
 |---|---|---|
-| **v4 (latest, dark mode)** | [`v4/index.html`](v4/index.html) | Third feedback round: Overview is one page of collapsible sections, plus a scorecard, green and red flags, typed and editable questions tagged to teams, competitors and time-based metrics |
+| **v5 (latest, dark mode)** | [`v5/index.html`](v5/index.html) | A self-review of v4 against all feedback so far. Adds an *At a glance* summary, a Deal snapshot, Monthly/Quarterly metrics with a growth row, a competitor comparison, banker-adjusted scores and a team breakdown before questions are sent |
+| v4 | [`v4/index.html`](v4/index.html) | Third feedback round: Overview is one page of collapsible sections, plus a scorecard, green and red flags, typed and editable questions tagged to teams, competitors and time-based metrics |
 | v3 | [`v3/index.html`](v3/index.html) | Login → client list → new-client onboarding → client page with a left taskbar (Overview · Actionables · Data Hub) and a toggleable copilot panel on the right |
 | v2 | [`index.html`](index.html) (root) | Light-mode copilot prototype, described below |
+
+### v5: what changed (gaps in v4, checked against all feedback so far)
+
+| Feedback it builds on | v5 change |
+|---|---|
+| Vineet: "see a summary on top and get into details if I'd like" | **At a glance** card at the top of the Overview: a one-line thesis plus tiles for latest GMV with month-on-month growth, net take rate, scorecard average, flags and questions to send. Clicking a tile opens its section in place, and must-have gaps are listed under the tiles. |
+| Mohit: "focus on the information we need in the overview" | New **Deal snapshot** section covering raise, instrument, use of funds, timeline, valuation expectation, existing investors and cap table, and founder ambition. Each item is marked *Confirmed*, *To confirm* or *Missing*. Onboarding now asks for deal size. |
+| Prapti's notes: "Metrics: time based, Excel version" | **Monthly / Quarterly** toggle (Indian financial year). Flows are summed, levels use the average or latest value, and ratios are recomputed from the quarter's totals. A partial quarter is labelled as such. Adds a **GMV growth** row (C ÷ prior C − 1). The CSV export follows the selected view. |
+| Vineet: competitors feed benchmarks; banker can add/modify | **Competitors** is now a comparison table: overlap with the client, an editable **threat** level, and how many metrics each competitor feeds benchmarks to. |
+| Scorecard is agent-drafted; banker adjusts | An adjusted score shows a ✎ marker and *Agent drafted X/10*, with **Reset**. |
+| Questions tagged to teams | The approve-and-send bar shows **who it goes to** before sending, e.g. "Founders 4 · Finance 4 · Tech 3". |
+| Copilot | New prompts: *Summarise the deal* and *How fast is GMV growing?* |
+
+The scorecard dimensions are still the assumed list from v4, and Saurabh's sample overview is still pending. The deal terms are fictional.
 
 ### v4: what changed (third round of feedback)
 
