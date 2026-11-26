@@ -8,8 +8,40 @@ There is no build step and there are no dependencies: plain HTML, CSS and JavaSc
 
 | Version | Where | What |
 |---|---|---|
-| **v3 (latest, dark mode)** | [`v3/index.html`](v3/index.html) | Login → client list → new-client onboarding → client page with a left taskbar (Overview · Actionables · Data Hub) and a toggleable copilot panel on the right |
+| **v4 (latest, dark mode)** | [`v4/index.html`](v4/index.html) | Third feedback round: Overview is one page of collapsible sections, plus a scorecard, green and red flags, typed and editable questions tagged to teams, competitors and time-based metrics |
+| v3 | [`v3/index.html`](v3/index.html) | Login → client list → new-client onboarding → client page with a left taskbar (Overview · Actionables · Data Hub) and a toggleable copilot panel on the right |
 | v2 | [`index.html`](index.html) (root) | Light-mode copilot prototype, described below |
+
+### v4: what changed (third round of feedback)
+
+**Onboarding**
+- The client and mandate questions (type, stage, target date, main contact) now come first, with founder name and LinkedIn.
+- The free-text box moved to the last step and is renamed **Additional details / notes**.
+- You can **suggest a custom connector**. It appears as "Requested" and becomes an actionable.
+- You can add **competitors** (optional). They can be edited later and drive the benchmarks.
+
+**Overview: one page, every section collapsible.** Each section shows a one-line summary when closed and expands in place, with no redirects or pop-ups.
+1. **Mandate goal**, with the additional notes.
+2. **Company overview**: a 1–2 line description (editable), the website link and the founders' LinkedIn (editable).
+3. **Team & founders**: founder profiles, founder-market fit scores, and the teams that questions get tagged to.
+4. **Understanding the business** is now a vertical **scorecard** (x/10 per dimension, adjustable by the banker). Each dimension opens into:
+   - **Tailwinds**, each with a *So what*;
+   - **Headwinds**, each with *Mitigants*;
+   - **Open questions**, which replace "Investor will ask" and "Gaps to close".
+5. **Green flags & red flags.**
+6. **Questions**: Type comes first and the question second, with filters by type and team. Each question expands to show what it's about and its supporting evidence. Questions are **editable** and **tagged to teams**, not individual people.
+7. **Competitors**: add, remove or modify them. Benchmarks are pulled for the competitors listed here.
+8. **Metrics & benchmarks**: a **monthly, spreadsheet-style table** with references and formulas (A × B = C) instead of bars. Each row expands to show its definition, a worked calculation, any source conflicts and industry benchmarks. There's a **Download for Excel (.csv)** button.
+9. **Value chains**: unchanged.
+
+**Actionables & Data Hub**
+- Docs on the right-hand panel link straight to the file. The doc page shows **"Mark reviewed & return"** and **Back**, so you land back on the actionable, and it tracks how many of its docs you've reviewed.
+- **Append document to Data Hub** is one static button in the top bar on every client page.
+
+**Assumptions and open items**
+- The scorecard dimensions are inferred from a cropped screenshot (only *Competition* and *Business model* were visible). They are Team & founder-market fit, Market, Product & technology, Traction, Competition, Business model, Moat & defensibility, and Financials & unit economics, minus *Narrative*. Swap them once Vineet shares the banker grid.
+- Waiting on Saurabh's sample overview (ApniBus / OnArrival) to validate what information the Overview must surface.
+- All numbers, founder backgrounds and LinkedIn details are fictional demo data.
 
 ### v3: what changed (second round of feedback)
 

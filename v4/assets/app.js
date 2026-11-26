@@ -1,0 +1,652 @@
+/* Sailboard Banker OS — v4 (dark). Builds on v3 with the third feedback round:
+ * reordered onboarding (+custom connectors, competitors, notes), a single collapsible Overview
+ * (company, founders, scorecard with tailwinds/headwinds, green/red flags, typed + editable questions
+ * tagged to teams, competitors, time-based metrics with formulas), doc links that bring you back,
+ * and one static "Append to Data Hub" action. No build step. */
+(function () {
+  'use strict';
+  var D = window.SB_DATA;
+  var app = document.getElementById('app');
+
+  /* ---------------- utils ---------------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function idx(list) { var m = {}; list.forEach(function (x) { m[x.id] = x; }); return m; }
+  function today() { return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function initials(n) { return (n || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); }
+  function slug(n) { return (n || 'client').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client'; }
+  function uniq(v, i, a) { return a.indexOf(v) === i; }
+  function url(u) { if (!u) return ''; return /^https?:\/\//i.test(u) ? u : 'https://' + u; }
+  var P = idx(D.people), G = idx(D.gaps), M = idx(D.meetings), T = idx(D.teams), DIM = idx(D.dimensions);
+
+  var I = {
+    plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+    search: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    chev: '<svg class="icon chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>',
+    send: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    x: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    users: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>',
+    home: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11 12 4l8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>',
+    check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
+    db: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>',
+    spark: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+    doc: '<svg class="icon" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>',
+    out: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>',
+    sail: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v15M12 3l7 13H12M12 6L6 16h6"/><path d="M4 20h16"/></svg>',
+    up: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
+    back: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>',
+    ext: '<svg class="icon" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+  };
+
+  /* ---------------- persisted state ---------------- */
+  var KEY = 'sailboard-v4-state';
+  var S = { user: null, clients: [], gaps: {}, act: {}, owner: {}, checks: {}, verified: {}, uploads: {}, qoff: {}, qteam: {}, qtext: {}, open: {}, scores: {}, comps: {}, company: {}, docread: {}, sent: {}, approved: {}, copilot: true };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in saved) S[k] = saved[k]; } catch (e) {}
+  if (window.innerWidth <= 1100) S.copilot = false;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Browser storage is full — large uploads are not kept'); } }
+  var UI = { kind: 'All', aq: '', dq: '', dtype: 'All', dsource: 'All', cq: '', chats: {}, nc: null, qtype: 'All', qteamf: 'all', qopen: {}, qedit: {}, mopen: {}, dopen: {}, vc: 'all', vcHl: null, back: null };
+
+  function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 2400); }
+  var TONE = { 'Founder-ready': 't-green', 'Derived': 't-blue', 'Projection': 't-purple', 'Unverified': 't-yellow', 'Missing': 't-amber', 'Must-have': 't-amber', 'Will ask': 't-blue', 'Open': 't-amber', 'Requested': 't-yellow', 'Awaiting transcript': 't-purple', 'Verified': 't-green', 'Done': 't-green', 'Information gap': 't-blue', 'Process gap': 't-accent', 'Clarifying question': 't-yellow', 'Meeting prep': 't-purple', 'Read': 't-green', 'Not yet read': 't-amber', 'Uploaded': 't-blue', 'Transcript': 't-purple', 'Data request': 't-accent', 'Diligence': 't-purple', 'Push-back': 't-amber', 'Clarifying': 't-yellow', 'open': 't-amber', 'requested': 't-yellow', 'received': 't-green' };
+  function chip(text, tone) { return '<span class="chip ' + (tone || TONE[text] || 't-grey') + '">' + esc(text) + '</span>'; }
+
+  /* ---------------- clients ---------------- */
+  function demoClient() { var m = D.mandates[0]; return { id: m.id, name: m.name, initials: m.initials, website: m.website, goal: m.deal, created: m.created, demo: true,
+    answers: { side: 'Fundraise', stage: 'Mandate signed', close: 'Q1 2027', contact: 'Meera, Founder & CEO' }, notes: D.client.brief }; }
+  function clients() { return [demoClient()].concat(S.clients); }
+  function getClient(id) { return clients().filter(function (c) { return c.id === id; })[0]; }
+  function cl(c, section, extra) { return '#/c/' + c.id + '/' + section + (extra ? '/' + extra : ''); }
+  function teamName(id) { return T[id] ? T[id].name : 'Banker team'; }
+  function teamOfPerson(p) { return D.personTeam[p] || 'banker'; }
+  function competitors(c) { return S.comps[c.id] || (c.demo ? D.competitorsDefault : (c.comps || [])).slice(); }
+  function company(c) { var o = S.company[c.id] || {}; return { desc: o.desc != null ? o.desc : (c.demo ? D.company.description : ''), links: o.links || {} }; }
+  function founders(c) { return c.demo ? D.founders : (c.founder ? [{ id: 'f1', name: c.founder, role: 'Founder', linkedin: c.linkedin || '', fmf: null, background: [], fmfWhy: '' }] : []); }
+
+  /* ---------------- docs (Data Hub) ---------------- */
+  function docsFor(c) { return (c.demo ? D.docs.slice() : (c.files || []).slice()).concat(S.uploads[c.id] || []); }
+  function docById(c, id) { return docsFor(c).filter(function (d) { return d.id === id; })[0]; }
+  function docHref(c, id, aid) { var h = cl(c, 'datahub', id) + '?back=' + encodeURIComponent(location.hash || cl(c, 'overview')); return aid ? h + '&a=' + aid : h; }
+  function docLink(c, id, label, aid) { var d = docById(c, id); if (!d) return ''; return '<a class="pill doc" href="' + docHref(c, id, aid) + '">' + I.doc + esc(label || d.title) + '</a>'; }
+  function fileFormat(name) { var e = (name.split('.').pop() || '').toUpperCase(); return { XLSX: 'XLSX', XLS: 'XLSX', CSV: 'CSV', PDF: 'PDF', DOCX: 'Doc', DOC: 'Doc', PPTX: 'Slides', PPT: 'Slides', TXT: 'Text', MD: 'Text', VTT: 'Transcript', SRT: 'Transcript' }[e] || e || 'File'; }
+  function fileType(name) {
+    var n = name.toLowerCase();
+    if (/transcript|call|granola|meeting|\.vtt$|\.srt$/.test(n)) return 'Call transcript';
+    if (/\.(xlsx|xls|csv)$/.test(n) || /financ|mis|model|budget/.test(n)) return 'Financials';
+    if (/deck|pitch|\.pptx?$/.test(n)) return 'Pitch deck';
+    if (/cap.?table/.test(n)) return 'Cap table';
+    return 'Document';
+  }
+  function readFiles(list, cb) {
+    var out = [], left = list.length; if (!left) return cb(out);
+    Array.prototype.forEach.call(list, function (f) {
+      var d = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: f.name, type: fileType(f.name), format: fileFormat(f.name), source: 'Upload', added: today(), by: S.user.name, status: 'Uploaded', size: f.size, content: null };
+      out.push(d);
+      if (/\.(txt|md|csv|vtt|srt|json)$/i.test(f.name) && f.size < 60000) {
+        var r = new FileReader(); r.onload = function () { d.content = String(r.result).split(/\r?\n\s*\r?\n/).slice(0, 60); if (!--left) cb(out); }; r.onerror = function () { if (!--left) cb(out); }; r.readAsText(f);
+      } else if (!--left) cb(out);
+    });
+  }
+
+  /* ---------------- questions ---------------- */
+  function questions(c) {
+    var list;
+    if (c.demo) list = D.questions4.map(function (q) { return Object.assign({}, q); });
+    else {
+      var a = c.answers || {};
+      list = [
+        { id: 'n1', type: 'Data request', team: 'finance', dim: 'financials', text: 'Please share monthly financials (revenue, gross margin, burn) for the last 24 months.', about: 'Needed to build the metrics table and unit economics.', evidence: [] },
+        { id: 'n2', type: 'Information gap', team: 'founders', dim: 'traction', text: 'What are your key traction metrics today, and how have they moved over the last 6 months?', about: 'Traction is the first block investors read.', evidence: [] },
+        { id: 'n3', type: 'Clarifying', team: 'founders', dim: 'team', text: 'What does success look like for this ' + (a.side || 'mandate').toLowerCase() + '?', about: 'Frames the storyline and the investor list.', evidence: [] },
+        { id: 'n4', type: 'Diligence', team: 'founders', dim: 'competition', text: 'Who do you lose deals to, and why?', about: 'Feeds the competition block and benchmarks.', evidence: [] },
+        { id: 'n5', type: 'Clarifying', team: 'founders', dim: 'team', text: 'Who else on your team should we speak to, and about what?', about: 'Maps questions to the right team.', evidence: [] }
+      ];
+      if (!a.close) list.push({ id: 'n6', type: 'Clarifying', team: 'founders', dim: 'team', text: 'What is the target close or launch date?', about: 'Not given during onboarding.', evidence: [] });
+    }
+    return list.map(function (q) { var k = c.id + ':' + q.id; q.team = S.qteam[k] || q.team; q.text = S.qtext[k] || q.text; q.edited = !!S.qtext[k]; q.on = !S.qoff[k]; return q; });
+  }
+
+  /* ---------------- actionables ---------------- */
+  var GAP_TO_STATUS = { open: 'Open', requested: 'Requested', received: 'Verified' };
+  function gapStatus(id) { return S.gaps[id] || G[id].status; }
+  function actionables(c) {
+    var list = [], qs = questions(c);
+    if (c.demo) {
+      var nm = D.meetings.filter(function (m) { return m.when !== 'past'; });
+      D.gaps.forEach(function (g) {
+        var dim = D.dimensions.filter(function (d) { return qs.some(function (q) { return q.gap === g.id && q.dim === d.id; }); })[0];
+        var meet = nm.filter(function (m) { return m.with.indexOf(g.owner) >= 0; })[0];
+        list.push({ id: 'a-' + g.id, kind: 'Information gap', title: g.title, detail: (dim ? 'Needed for ' + dim.name + '. ' : '') + 'Expected from: ' + g.expected + '.', owner: teamOfPerson(g.owner), due: meet ? meet.date.split('·')[0].trim() : '—', priority: g.priority,
+          docs: dim ? dim.sources : [], questions: qs.filter(function (q) { return q.gap === g.id; }).map(function (q) { return q.text; }),
+          prep: (meet ? ['Raise in: ' + meet.title + ' (' + meet.date + ')'] : []).concat(['Read the linked documents before asking', 'Record the answer in a transcript so it can be verified']),
+          status: GAP_TO_STATUS[gapStatus(g.id)], verify: true, gap: g.id });
+      });
+      D.processGaps.forEach(function (p) { list.push({ id: 'a-' + p.id, kind: 'Process gap', title: p.title, detail: p.detail, owner: p.owner ? teamOfPerson(p.owner) : 'banker', due: p.due, docs: [], questions: [], prep: p.prep, status: p.status, verify: false }); });
+      D.flags.filter(function (f) { return f.kind !== 'Risk'; }).forEach(function (f, i) {
+        list.push({ id: 'a-f' + i, kind: 'Clarifying question', title: f.title, detail: f.detail, owner: 'founders', due: '26 Nov', docs: ['r2', 'r3'], questions: [(f.kind === 'Check' ? 'Can you confirm: ' : 'How would you answer this push-back: ') + f.detail], prep: ['Have the source transcript open'], status: 'Open', verify: true });
+      });
+      nm.forEach(function (m) {
+        var teams = m.with.map(teamOfPerson);
+        list.push({ id: 'a-' + m.id, kind: 'Meeting prep', title: 'Prep: ' + m.title, detail: m.goal, owner: teams[0], due: m.date.split('·')[0].trim(),
+          docs: D.dimensions.filter(function (d) { return d.teams.some(function (t) { return teams.indexOf(t) >= 0; }); }).map(function (d) { return d.sources[0]; }).filter(uniq),
+          questions: qs.filter(function (q) { return teams.indexOf(q.team) >= 0; }).map(function (q) { return q.text; }),
+          prep: D.gaps.filter(function (g) { return m.with.indexOf(g.owner) >= 0 && gapStatus(g.id) !== 'received'; }).map(function (g) { return 'Close gap: ' + g.title + ' — ' + teamName(teamOfPerson(g.owner)); }).concat(['Turn on transcript recording', 'Append the transcript to the Data Hub after the meeting']),
+          status: 'Open', verify: true });
+      });
+    } else {
+      var docs = docsFor(c), a = c.answers || {};
+      list.push({ id: 'a-k1', kind: 'Process gap', title: 'Review the auto-built profile', detail: 'Sailboard drafted the overview from ' + docs.length + ' file(s). Check it before anything is shared.', owner: 'banker', due: 'This week', docs: [], questions: [], prep: ['Read the overview', 'Correct anything the agent got wrong'], status: 'Open', verify: false });
+      if (!docs.some(function (d) { return d.type === 'Financials'; })) list.push({ id: 'a-k2', kind: 'Information gap', title: 'Financials not uploaded', detail: 'No workbook or MIS found, so the metrics table and unit economics cannot be built.', owner: 'finance', due: 'This week', docs: [], questions: [qs[0].text], prep: [], status: 'Open', verify: true });
+      list.push({ id: 'a-k3', kind: 'Meeting prep', title: 'Kick-off call with ' + (a.contact || 'the client'), detail: 'Confirm the mandate goal and collect missing materials.', owner: 'founders', due: 'Next week', docs: docs.slice(0, 3).map(function (d) { return d.id; }), questions: qs.slice(1, 5).map(function (q) { return q.text; }), prep: ['Re-read the additional notes', 'Turn on transcript recording'], status: 'Open', verify: true });
+      D.connectors.forEach(function (k) { if ((c.connectors || []).indexOf(k.id) < 0) list.push({ id: 'a-c-' + k.id, kind: 'Process gap', title: 'Connect ' + k.name, detail: k.detail + ' — not connected, so nothing from it is read.', owner: 'banker', due: '—', docs: [], questions: [], prep: [], status: 'Open', verify: false }); });
+      (c.custom || []).forEach(function (n, i) { list.push({ id: 'a-cc' + i, kind: 'Process gap', title: 'Custom connector requested: ' + n, detail: 'Suggested during onboarding. The Sailboard team will confirm whether it can be added.', owner: 'banker', due: '—', docs: [], questions: [], prep: [], status: 'Requested', verify: false }); });
+      if (!competitors(c).length) list.push({ id: 'a-k5', kind: 'Process gap', title: 'Add competitors', detail: 'Benchmarks are pulled from the competitor list. Add them in Overview → Competitors.', owner: 'banker', due: '—', docs: [], questions: [], prep: [], status: 'Open', verify: false });
+    }
+    return list.map(function (x) {
+      var key = c.id + ':' + x.id;
+      if (S.act[key]) x.status = S.act[key];
+      if (S.owner[key]) x.owner = S.owner[key];
+      x.transcript = S.verified[key] || null;
+      return x;
+    });
+  }
+  function isOpen(a) { return a.status !== 'Verified' && a.status !== 'Done'; }
+  function findAct(c, id) { return actionables(c).filter(function (x) { return x.id === id; })[0]; }
+  function setStatus(c, a, st) { S.act[c.id + ':' + a.id] = st; if (a.gap) S.gaps[a.gap] = st === 'Verified' ? 'received' : st === 'Open' ? 'open' : 'requested'; save(); }
+
+  /* ---------------- layout ---------------- */
+  function frame(c, section, inner) {
+    var withCp = !!(c && S.copilot);
+    var acts = c ? actionables(c).filter(isOpen).length : 0;
+    var nav = '<nav class="taskbar" aria-label="Main">' +
+      '<a class="brand" href="#/"><span class="mark">' + I.sail + '</span>Sailboard</a>' +
+      '<a class="tb-item' + (!c ? ' active' : '') + '" href="#/">' + I.users + 'Clients<span class="count">' + clients().length + '</span></a>' +
+      (c ? '<div class="tb-group">Client</div><div class="tb-client"><span class="logo">' + esc(c.initials) + '</span><div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.name) + '</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.goal || '') + '</div></div></div>' +
+        '<a class="tb-item' + (section === 'overview' ? ' active' : '') + '" href="' + cl(c, 'overview') + '">' + I.home + 'Overview</a>' +
+        '<a class="tb-item' + (section === 'actionables' ? ' active' : '') + '" href="' + cl(c, 'actionables') + '">' + I.check + 'Actionables<span class="count warn">' + acts + '</span></a>' +
+        '<a class="tb-item' + (section === 'datahub' ? ' active' : '') + '" href="' + cl(c, 'datahub') + '">' + I.db + 'Data Hub<span class="count">' + docsFor(c).length + '</span></a>' : '') +
+      '<div class="spacer" style="flex:1"></div>' +
+      '<div class="tb-item" style="cursor:default"><span class="avatar sm">' + esc(S.user.initial) + '</span>' + esc(S.user.name) + '<button class="btn ghost sm" style="margin-left:auto" data-act="logout" aria-label="Sign out" title="Sign out">' + I.out + '</button></div>' +
+      '</nav>';
+    var bar = c ? '<div class="cbar"><div class="crumbs" style="margin:0"><a href="#/">Clients</a> / <a href="' + cl(c, 'overview') + '">' + esc(c.name) + '</a> / ' + { overview: 'Overview', actionables: 'Actionables', datahub: 'Data Hub' }[section] + '</div><div class="toolbar">' +
+      '<label class="btn" style="cursor:pointer">' + I.up + 'Append document to Data Hub<input type="file" multiple class="sr" data-upload="hub"></label>' +
+      '<button class="btn' + (S.copilot ? ' on' : '') + '" data-act="copilot" aria-pressed="' + S.copilot + '">' + I.spark + 'Copilot</button></div></div>' : '';
+    return '<div class="frame' + (withCp ? ' with-copilot' : '') + '">' + nav + '<main class="main" id="main">' + bar + '<div class="page">' + inner + '</div></main>' + (withCp ? copilot(c) : '') + '</div>' + (UI.nc ? newClientDrawer() : '');
+  }
+  function head(title, desc, right) {
+    return '<div class="page-head"><div><h1>' + esc(title) + '</h1>' + (desc ? '<p>' + desc + '</p>' : '') + '</div><div class="toolbar">' + (right || '') + '</div></div>';
+  }
+
+  /* ---------------- LOGIN ---------------- */
+  function viewLogin() {
+    return '<div class="center"><form class="card login" data-form="login"><div class="brand" style="padding:0 0 18px"><span class="mark">' + I.sail + '</span>Sailboard <span class="muted" style="font-weight:500">Banker OS</span></div>' +
+      '<h1 style="font-size:22px;margin-bottom:6px">Sign in</h1><p class="muted" style="margin:0 0 18px">Your mandates, materials and next steps in one place.</p>' +
+      '<label class="lbl" for="em">Work email</label><input class="input" id="em" name="email" type="email" required placeholder="you@bank.com" autocomplete="email">' +
+      '<button class="btn primary" style="width:100%;justify-content:center;height:40px;margin-top:14px" type="submit">Continue</button>' +
+      '<p class="small muted" style="margin:14px 0 0;text-align:center">Demo build · no password · data stays in this browser</p></form></div>';
+  }
+
+  /* ---------------- CLIENTS ---------------- */
+  function viewClients() {
+    var q = UI.cq.toLowerCase();
+    var rows = clients().filter(function (c) { return !q || (c.name + ' ' + (c.goal || '') + ' ' + (c.website || '')).toLowerCase().indexOf(q) >= 0; });
+    var right = '<div class="search">' + I.search + '<input data-act="cq" value="' + esc(UI.cq) + '" placeholder="Search clients" aria-label="Search clients"></div><button class="btn primary" data-act="new-client">' + I.plus + 'New client</button>';
+    return frame(null, 'clients', head('Clients', 'Every mandate you are working on. Open one to see its overview, actionables and Data Hub.', right) +
+      '<section class="card tablewrap"><table class="table"><thead><tr><th>Client</th><th>Mandate</th><th>Website</th><th>Created on</th><th>Open actionables</th><th>Documents</th></tr></thead><tbody>' +
+      rows.map(function (c) { var n = actionables(c).filter(isOpen).length; return '<tr class="row" data-href="' + cl(c, 'overview') + '"><td><div style="display:flex;gap:10px;align-items:center"><span class="logo">' + esc(c.initials) + '</span><div><div class="title">' + esc(c.name) + '</div>' + (c.demo ? '<div class="small muted">Sample mandate</div>' : '') + '</div></div></td><td class="ink2">' + esc(c.goal || '—') + '</td><td class="muted">' + esc(c.website || '—') + '</td><td class="muted" style="white-space:nowrap">' + esc(c.created) + '</td><td>' + chip(n + ' open', n ? 't-amber' : 't-green') + '</td><td class="muted">' + docsFor(c).length + '</td></tr>'; }).join('') +
+      (rows.length ? '' : '<tr><td colspan="6" class="empty">No clients match.</td></tr>') + '</tbody></table></section>');
+  }
+
+  /* ---------------- NEW CLIENT (onboarding) ---------------- */
+  function newClientDrawer() {
+    var n = UI.nc, step = n.step, body;
+    function opts(qid) { var q = D.onboardingQuestions.filter(function (x) { return x.id === qid; })[0]; return '<div><div class="lbl">' + esc(q.q) + '</div>' + q.options.map(function (o) { return '<button class="opt' + (n.answers[qid] === o ? ' on' : '') + '" data-act="nc-opt" data-q="' + qid + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>'; }
+    if (step === 1) {
+      body = '<div class="grid2f"><div><label class="lbl" for="nc-name">Client name *</label><input class="input" id="nc-name" data-nc="name" value="' + esc(n.name) + '" placeholder="e.g. Acme Logistics"></div>' +
+        '<div><label class="lbl" for="nc-web">Company website</label><input class="input" id="nc-web" data-nc="website" value="' + esc(n.website) + '" placeholder="acme.com"></div>' +
+        '<div><label class="lbl" for="nc-f">Founder name</label><input class="input" id="nc-f" data-nc="founder" value="' + esc(n.founder) + '" placeholder="Full name"></div>' +
+        '<div><label class="lbl" for="nc-li">Founder LinkedIn</label><input class="input" id="nc-li" data-nc="linkedin" value="' + esc(n.linkedin) + '" placeholder="linkedin.com/in/…"></div></div>' +
+        opts('side') + opts('stage') +
+        '<div class="grid2f"><div><label class="lbl" for="nc-close">Target close or launch date</label><input class="input" id="nc-close" data-nca="close" value="' + esc(n.answers.close || '') + '" placeholder="e.g. Q1 2027"></div>' +
+        '<div><label class="lbl" for="nc-contact">Main contact at the client</label><input class="input" id="nc-contact" data-nca="contact" value="' + esc(n.answers.contact || '') + '" placeholder="Name and role"></div></div>';
+    } else if (step === 2) {
+      body = '<div><span class="lbl">Files</span><label class="drop" id="nc-drop" for="nc-files"><strong>Drop files or click to browse</strong><span class="small muted">Decks, financials, data room exports, call transcripts</span><input id="nc-files" type="file" multiple class="sr"></label>' +
+        (n.files.length ? '<div style="margin-top:8px">' + n.files.map(function (f, i) { return '<div class="mini"><span>' + I.doc + ' ' + esc(f.title) + ' <span class="muted">· ' + esc(f.type) + '</span></span><button class="btn ghost sm" data-act="nc-rm" data-i="' + i + '" aria-label="Remove ' + esc(f.title) + '">' + I.x + '</button></div>'; }).join('') + '</div>' : '') + '</div>' +
+        '<div><span class="lbl">Connectors</span><div class="stack" style="gap:8px">' + D.connectors.map(function (k) { var on = n.connectors.indexOf(k.id) >= 0; return '<div class="conn"><div><div style="font-weight:600">' + esc(k.name) + '</div><div class="small muted">' + esc(k.detail) + '</div></div><button class="switch' + (on ? ' on' : '') + '" data-act="nc-conn" data-id="' + k.id + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(k.name) + '"></button></div>'; }).join('') +
+        n.custom.map(function (x, i) { return '<div class="conn"><div><div style="font-weight:600">' + esc(x) + '</div><div class="small muted">Custom connector · suggested</div></div>' + chip('Requested', 't-yellow') + '<button class="btn ghost sm" data-act="nc-rmconn" data-i="' + i + '" aria-label="Remove ' + esc(x) + '">' + I.x + '</button></div>'; }).join('') + '</div>' +
+        '<div class="addrow" style="margin-top:8px"><input class="input" id="nc-cc" placeholder="Suggest a custom connector (e.g. Notion, Salesforce, SharePoint)" aria-label="Suggest a custom connector"><button class="btn" data-act="nc-addconn">' + I.plus + 'Suggest</button></div></div>';
+    } else {
+      body = '<div><span class="lbl">Competitors <span class="muted" style="font-weight:500">(optional — used to pull benchmarks; editable later)</span></span>' +
+        '<div class="linkrow" style="margin:0 0 8px">' + (n.comps.length ? n.comps.map(function (x, i) { return '<span class="pill doc">' + esc(x.name) + '<button class="xbtn" data-act="nc-rmcomp" data-i="' + i + '" aria-label="Remove ' + esc(x.name) + '">' + I.x + '</button></span>'; }).join('') : '<span class="small muted">None added yet</span>') + '</div>' +
+        '<div class="addrow"><input class="input" id="nc-comp" placeholder="Competitor name" aria-label="Competitor name"><button class="btn" data-act="nc-addcomp">' + I.plus + 'Add</button></div></div>' +
+        '<div><label class="lbl" for="nc-notes">Additional details / notes</label><textarea class="input" id="nc-notes" rows="5" data-nc="notes" placeholder="Anything else the agent should keep in mind — storyline, sensitivities, what the founder wants.">' + esc(n.notes) + '</textarea></div>';
+    }
+    var titles = ['Client & mandate', 'Files & connectors', 'Competitors & notes'];
+    return '<div class="modal-back" data-act="nc-close-bg"><aside class="drawer" role="dialog" aria-modal="true" aria-label="New client"><div class="drawer-head"><div><div class="small muted">New client · step ' + step + ' of 3</div><h2 style="font-size:17px">' + titles[step - 1] + '</h2></div><button class="btn ghost sm" data-act="nc-close" aria-label="Close">' + I.x + '</button></div>' +
+      '<div style="padding:0 20px"><div class="steps" style="margin-top:12px"><span class="on"></span><span class="' + (step > 1 ? 'on' : '') + '"></span><span class="' + (step > 2 ? 'on' : '') + '"></span></div></div>' +
+      '<div class="drawer-body">' + body + '</div><div class="drawer-foot">' + (step > 1 ? '<button class="btn" data-act="nc-back">Back</button>' : '<span></span>') +
+      (step < 3 ? '<button class="btn primary" data-act="nc-next">Continue</button>' : '<button class="btn primary" data-act="nc-submit">Submit & build profile</button>') + '</div></aside></div>';
+  }
+
+  /* ---------------- OVERVIEW: collapsible sections ---------------- */
+  var SEC_DEFAULT = { scorecard: true };
+  function secOpen(c, id) { var k = c.id + ':' + id; return S.open[k] != null ? S.open[k] : !!SEC_DEFAULT[id]; }
+  function section(c, id, title, summary, body, right) {
+    var open = secOpen(c, id);
+    return '<section class="card osec' + (open ? ' open' : '') + '" id="sec-' + id + '"><div class="osec-head"><button class="osec-btn" data-act="sec" data-id="' + id + '" aria-expanded="' + open + '">' + I.chev + '<span class="osec-txt"><span class="osec-title">' + title + '</span><span class="osec-sum">' + summary + '</span></span></button>' + (right ? '<div class="toolbar">' + right + '</div>' : '') + '</div><div class="osec-body">' + body + '</div></section>';
+  }
+  function scoreTone(s) { return s >= 7 ? 'good' : s >= 5 ? 'mid' : 'low'; }
+  function dimScore(c, d) { return S.scores[c.id + ':' + d.id] || d.score; }
+
+  function qRow(c, q, selectable) {
+    var open = !!UI.qopen[q.id], editing = !!UI.qedit[q.id], dim = DIM[q.dim];
+    var bodyHtml = '<div class="qbody"><div class="facets"><div class="facet"><h4>What this is about</h4><div class="ink2">' + esc(q.about || '—') + '</div>' + (dim ? '<div class="small muted" style="margin-top:6px">Scorecard: ' + esc(dim.name) + '</div>' : '') + (q.gap ? '<div class="small" style="color:var(--amber);margin-top:4px">Closes gap: ' + esc(G[q.gap].title) + ' (' + gapStatus(q.gap) + ')</div>' : '') + '</div>' +
+      '<div class="facet"><h4>Supporting evidence</h4>' + (q.evidence && q.evidence.length ? q.evidence.map(function (e) { return '<div class="mini"><span>' + esc(e.t) + '</span>' + (e.doc ? docLink(c, e.doc, 'Source') : '') + '</div>'; }).join('') : '<div class="small muted">No supporting document yet.</div>') + '</div></div>' +
+      (editing ? '<div style="margin-top:12px"><label class="lbl" for="qe-' + q.id + '">Edit question</label><textarea class="input" id="qe-' + q.id + '" rows="3">' + esc(q.text) + '</textarea><div class="toolbar" style="margin-top:8px"><button class="btn sm primary" data-act="q-save" data-id="' + q.id + '">Save</button><button class="btn sm" data-act="q-cancel" data-id="' + q.id + '">Cancel</button>' + (q.edited ? '<button class="btn sm ghost" data-act="q-reset" data-id="' + q.id + '">Reset to original</button>' : '') + '</div></div>' :
+        '<div class="toolbar" style="margin-top:12px"><button class="btn sm" data-act="q-edit" data-id="' + q.id + '">Edit question</button><label class="small muted">Tag team <select class="status" data-kind="qteam" data-id="' + q.id + '">' + D.teams.map(function (t) { return '<option value="' + t.id + '"' + (q.team === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label></div>') + '</div>';
+    return '<div class="qrow' + (open ? ' open' : '') + (selectable && q.on ? ' on' : '') + '">' +
+      '<div class="qhead">' + (selectable ? '<input type="checkbox" data-act="q-toggle" data-id="' + q.id + '"' + (q.on ? ' checked' : '') + ' aria-label="Select question">' : '<span></span>') +
+      '<span>' + chip(q.type) + '</span><button class="qtext" data-act="q-open" data-id="' + q.id + '" aria-expanded="' + open + '">' + esc(q.text) + (q.edited ? ' <span class="small muted">(edited)</span>' : '') + '</button>' +
+      '<span class="hide-sm">' + chip(teamName(q.team), 't-grey') + '</span><button class="btn ghost sm" data-act="q-open" data-id="' + q.id + '" aria-label="Expand question">' + I.chev + '</button></div>' +
+      (open ? bodyHtml : '') + '</div>';
+  }
+
+  function viewOverview(c) {
+    var a = c.answers || {}, comp = company(c), fs = founders(c), qs = questions(c), comps = competitors(c);
+    var approved = S.approved[c.id];
+    var right = approved ? chip('Banker-approved', 't-green') : chip(c.demo ? 'Draft · not approved' : 'Draft · building', 't-amber') + (c.demo ? '<button class="btn" data-act="approve">Approve profile</button>' : '');
+    right += '<button class="btn sm" data-act="sec-all" data-v="1">Expand all</button><button class="btn sm" data-act="sec-all" data-v="0">Collapse all</button>';
+
+    // 1. Mandate goal
+    var goalLine = [a.side, a.stage, a.close].filter(Boolean).join(' · ') || c.goal || 'Mandate';
+    var s1 = section(c, 'mandate', 'Mandate goal', esc(c.demo ? 'Fundraise ₹50–80 Cr · path to $80M GMV' : goalLine),
+      '<div class="linkrow" style="margin-top:0">' + ['side', 'stage', 'close'].filter(function (k) { return a[k]; }).map(function (k) { return chip(a[k], 't-blue'); }).join('') + (a.contact ? chip('Contact: ' + a.contact) : '') + '</div>' +
+      (c.notes ? '<div class="subhead">Additional details / notes</div><div class="ink2">' + esc(c.notes) + '</div>' : ''));
+
+    // 2. Company overview
+    var editing = UI.editCompany;
+    var s2 = section(c, 'company', 'Company overview', esc(comp.desc ? comp.desc.split('. ')[0].slice(0, 110) + (comp.desc.length > 110 ? '…' : '') : 'Add a 1–2 line description'),
+      (editing ? '<label class="lbl" for="co-desc">Description (1–2 lines)</label><textarea class="input" id="co-desc" rows="2">' + esc(comp.desc) + '</textarea><div class="toolbar" style="margin:8px 0 4px"><button class="btn sm primary" data-act="co-save">Save</button><button class="btn sm" data-act="co-cancel">Cancel</button></div>'
+        : '<p class="oneliner" style="font-size:16px;margin-top:0">' + (comp.desc ? esc(comp.desc) : '<span class="muted">No description yet.</span>') + '</p><button class="btn sm" data-act="co-edit">Edit description</button>') +
+      '<dl class="kv" style="margin-top:14px"><dt>Website</dt><dd>' + (c.website ? '<a class="accent" href="' + esc(url(c.website)) + '" target="_blank" rel="noopener noreferrer">' + esc(c.website) + ' ' + I.ext + '</a>' + (c.demo ? ' <span class="small muted">(demo domain)</span>' : '') : '<span class="muted">—</span>') + '</dd>' +
+      fs.map(function (f) { var li = comp.links[f.id] != null ? comp.links[f.id] : f.linkedin; return '<dt>' + esc(f.name) + ' · LinkedIn</dt><dd>' + (li ? '<a class="accent" href="' + esc(url(li)) + '" target="_blank" rel="noopener noreferrer">' + esc(li) + ' ' + I.ext + '</a> <button class="btn ghost sm" data-act="li-clear" data-id="' + f.id + '">Change</button>' : '<span class="addrow" style="max-width:420px"><input class="input" id="li-' + f.id + '" placeholder="linkedin.com/in/…" aria-label="' + esc(f.name) + ' LinkedIn"><button class="btn sm" data-act="li-save" data-id="' + f.id + '">Save</button></span>') + '</dd>'; }).join('') +
+      (c.demo ? '<dt>Sector</dt><dd class="ink2">' + esc(D.company.sector) + '</dd><dt>HQ</dt><dd class="ink2">' + esc(D.company.hq) + '</dd>' : '') + '</dl>');
+
+    // 3. Team & founders
+    var fmfAvg = fs.filter(function (f) { return f.fmf; }).map(function (f) { return f.fmf; });
+    var s3 = section(c, 'team', 'Team & founders', fs.length ? fs.map(function (f) { return esc(f.name) + ' (' + esc(f.role) + ')'; }).join(' · ') + (fmfAvg.length ? ' · founder-market fit ' + Math.max.apply(null, fmfAvg) + '/10' : '') : 'No founder details yet',
+      (fs.length ? '<div class="people-grid">' + fs.map(function (f) {
+        return '<article class="card pad" style="background:var(--panel-2)"><div style="display:flex;gap:12px;align-items:center"><span class="avatar lg">' + esc(f.name[0]) + '</span><div style="flex:1"><div style="font-weight:600;font-size:15px">' + esc(f.name) + '</div><div class="small muted">' + esc(f.role) + '</div></div>' + (f.fmf ? '<div class="score ' + scoreTone(f.fmf) + '"><b>' + f.fmf + '</b>/10<div class="small muted">Founder-market fit</div></div>' : '') + '</div>' +
+          (f.background.length ? '<div class="subhead">Background</div><ul class="ul">' + f.background.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' : '<div class="small muted" style="margin-top:10px">Background will be pulled from LinkedIn once added.</div>') +
+          (f.fmfWhy ? '<div class="subhead">Why this fit score</div><div class="ink2 small">' + esc(f.fmfWhy) + '</div>' : '') + '</article>';
+      }).join('') + '</div>' : '<div class="small muted">Add founder details during onboarding or in Company overview.</div>') +
+      '<div class="subhead">Teams to tag</div><div class="linkrow">' + D.teams.map(function (t) { var n = qs.filter(function (q) { return q.team === t.id; }).length; return chip(t.name + (t.members.length && c.demo ? ' · ' + t.members.map(function (m) { return P[m].name; }).join(', ') : '') + ' · ' + n + ' Qs', 't-grey'); }).join('') + '</div>');
+
+    // 4. Understanding the business (scorecard)
+    var s4;
+    if (c.demo) {
+      var scores = D.dimensions.map(function (d) { return dimScore(c, d); }), avg = scores.reduce(function (x, y) { return x + y; }, 0) / scores.length;
+      var weakest = D.dimensions.slice().sort(function (x, y) { return dimScore(c, x) - dimScore(c, y); })[0];
+      s4 = section(c, 'scorecard', 'Understanding the business', 'Average ' + avg.toFixed(1) + '/10 · weakest: ' + esc(weakest.name) + ' (' + dimScore(c, weakest) + ')',
+        '<div class="small muted" style="margin-bottom:10px">Agent-drafted scores — adjust any score inside a dimension. Each opens into tailwinds (with so-what), headwinds (with mitigants) and open questions.</div>' +
+        D.dimensions.map(function (d) {
+          var open = !!UI.dopen[d.id], sc = dimScore(c, d), dq = qs.filter(function (q) { return d.qs.indexOf(q.id) >= 0; });
+          return '<div class="dim' + (open ? ' open' : '') + '"><button class="dim-head" data-act="dim" data-id="' + d.id + '" aria-expanded="' + open + '"><span class="dim-name">' + esc(d.name) + '</span><span class="dim-bar ' + scoreTone(sc) + '"><i style="width:' + sc * 10 + '%"></i></span><span class="dim-score">' + sc + '/10</span><span class="dim-sum hide-sm">' + esc(d.summary) + '</span>' + I.chev + '</button>' +
+            (open ? '<div class="dim-body"><div class="small ink2" style="margin-bottom:10px">' + esc(d.summary) + '</div>' +
+              '<table class="tw"><thead><tr><th>Tailwinds</th><th>So what</th></tr></thead><tbody>' + d.tail.map(function (x) { return '<tr><td>' + esc(x.t) + '</td><td class="ink2">' + esc(x.so) + '</td></tr>'; }).join('') + '</tbody></table>' +
+              '<table class="tw head"><thead><tr><th>Headwinds</th><th>Mitigants</th></tr></thead><tbody>' + d.head.map(function (x) { return '<tr><td>' + esc(x.t) + '</td><td class="ink2">' + esc(x.mit) + '</td></tr>'; }).join('') + '</tbody></table>' +
+              '<div class="subhead">Open questions · ' + dq.length + '</div>' + dq.map(function (q) { return qRow(c, q, false); }).join('') +
+              '<div class="toolbar" style="justify-content:space-between;margin-top:12px"><div class="linkrow" style="margin:0">' + d.sources.map(function (s) { return docLink(c, s); }).join('') + '</div><label class="small muted">Your score <select class="status" data-kind="score" data-id="' + d.id + '">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option' + (n === sc ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div></div>' : '') + '</div>';
+        }).join(''));
+    } else {
+      var nd = docsFor(c).length;
+      s4 = section(c, 'scorecard', 'Understanding the business', nd ? 'Drafting from ' + nd + ' file(s)…' : 'Waiting for files',
+        D.dimensions.map(function (d) { return '<div class="dim"><div class="dim-head" style="cursor:default"><span class="dim-name">' + esc(d.name) + '</span><span class="dim-bar"><i style="width:0"></i></span><span class="dim-score muted">—</span><span class="dim-sum hide-sm muted">' + (nd ? 'Drafting from uploaded material…' : 'Append documents to start this dimension.') + '</span><span></span></div></div>'; }).join(''));
+    }
+
+    // 5. Green & red flags
+    var s5 = section(c, 'flags', 'Green flags & red flags', c.demo ? D.greenFlags.length + ' green · ' + D.redFlags.length + ' red' : 'Appear once files are read',
+      c.demo ? '<div class="flags"><div class="flagcol green"><h4>Green flags an investor will like</h4>' + D.greenFlags.map(function (f) { return '<div class="flag"><span>✓</span><div>' + esc(f.t) + ' ' + docLink(c, f.doc, 'Source') + '</div></div>'; }).join('') + '</div>' +
+        '<div class="flagcol red"><h4>Red flags that will be challenged</h4>' + D.redFlags.map(function (f) { return '<div class="flag"><span>!</span><div>' + esc(f.t) + ' ' + docLink(c, f.doc, 'Source') + '</div></div>'; }).join('') + '</div></div>' : '<div class="small muted">Sailboard lists green and red flags after reading the uploaded material.</div>');
+
+    // 6. Questions
+    var shown = qs.filter(function (q) { return (UI.qtype === 'All' || q.type === UI.qtype) && (UI.qteamf === 'all' || q.team === UI.qteamf); });
+    var sel = qs.filter(function (q) { return q.on; }).length, sent = S.sent[c.id];
+    var types = ['All'].concat(D.qtypes.filter(function (t) { return qs.some(function (q) { return q.type === t; }); }));
+    var s6 = section(c, 'questions', 'Questions', qs.length + ' questions · ' + (sent ? 'sent' : sel + ' selected to send'),
+      '<div class="toolbar" style="justify-content:space-between;margin-bottom:10px"><div class="segmented" style="flex-wrap:wrap">' + types.map(function (t) { var n = t === 'All' ? qs.length : qs.filter(function (q) { return q.type === t; }).length; return '<button class="' + (UI.qtype === t ? 'on' : '') + '" data-act="qtype" data-v="' + t + '">' + t + ' <span class="muted">' + n + '</span></button>'; }).join('') + '</div>' +
+        '<div class="toolbar"><select class="status" data-kind="qteamf" aria-label="Filter by team"><option value="all">All teams</option>' + D.teams.map(function (t) { return '<option value="' + t.id + '"' + (UI.qteamf === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select>' + (sent ? chip('Sent · gaps marked requested', 't-green') : '<button class="btn primary sm" data-act="send-q">Approve & send ' + sel + '</button>') + '</div></div>' +
+        '<div class="qtable"><div class="qhead qth"><span></span><span>Type</span><span>Question</span><span class="hide-sm">Team</span><span></span></div>' + shown.map(function (q) { return qRow(c, q, true); }).join('') + (shown.length ? '' : '<div class="empty">No questions of this type.</div>') + '</div>');
+
+    // 7. Competitors
+    var s7 = section(c, 'competitors', 'Competitors', comps.length ? comps.map(function (x) { return esc(x.name); }).join(' · ') : 'None added — add competitors to pull benchmarks',
+      '<table class="table"><thead><tr><th>Competitor</th><th>Type</th><th>Geography</th><th></th></tr></thead><tbody>' + comps.map(function (x, i) { return '<tr><td class="title">' + esc(x.name) + '</td><td class="ink2">' + esc(x.kind || '—') + '</td><td class="muted">' + esc(x.geo || '—') + '</td><td style="text-align:right"><button class="btn ghost sm" data-act="comp-rm" data-i="' + i + '" aria-label="Remove ' + esc(x.name) + '">' + I.x + '</button></td></tr>'; }).join('') + (comps.length ? '' : '<tr><td colspan="4" class="empty">No competitors yet.</td></tr>') + '</tbody></table>' +
+      '<div class="addrow" style="margin-top:12px"><input class="input" id="comp-name" placeholder="Name" aria-label="Competitor name"><input class="input" id="comp-kind" placeholder="Type (e.g. OTA)" aria-label="Competitor type"><input class="input" id="comp-geo" placeholder="Geography" aria-label="Competitor geography"><button class="btn" data-act="comp-add">' + I.plus + 'Add</button></div>' +
+      '<div class="small muted" style="margin-top:8px">Benchmarks in Metrics are pulled for the competitors listed here.</div>');
+
+    // 8. Metrics
+    var s8 = section(c, 'metrics', 'Metrics & benchmarks', c.demo ? metricsSummary() : 'Append financials to build the metrics table', metricsBody(c, comps), c.demo ? '<button class="btn sm" data-act="csv">Download for Excel (.csv)</button>' : '');
+
+    // 9. Value chains
+    var s9 = c.demo ? section(c, 'valuechain', 'Value chains', D.valueChains.length + ' segments · linked by shared suppliers and partners', valueChain()) : '';
+
+    return frame(c, 'overview', head(c.name, esc(c.demo ? D.company.sector + ' · ' + D.company.hq : (c.website || 'No website')) + ' · created ' + esc(c.created), right) +
+      '<div class="stack">' + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + '</div>');
+  }
+
+  /* ---------------- metrics (time-based, formula table) ---------------- */
+  function computeBook() {
+    var r = {};
+    D.databook.forEach(function (row) { r[row.k] = row.vals ? row.vals.slice() : (row.calc ? D.periods.map(function (_, i) { return row.calc(r, i); }) : null); });
+    return r;
+  }
+  function fmt(v, unit, row) {
+    if (v == null || isNaN(v)) return '—';
+    if (unit === '#') return Math.round(v).toLocaleString('en-IN');
+    if (unit === '₹') return '₹' + Math.round(v).toLocaleString('en-IN');
+    if (unit === '₹ Cr') return v < 1 ? v.toFixed(3) : v.toFixed(1);
+    if (unit === '%') return (row && row.calc ? v.toFixed(2) : Math.round(v)) + '%';
+    return String(v);
+  }
+  function rowTotal(row, r) {
+    var v = r[row.k]; if (!v) return null;
+    if (row.total === 'sum') return v.reduce(function (a, b) { return a + b; }, 0);
+    if (row.total === 'avg') return v.reduce(function (a, b) { return a + b; }, 0) / v.length;
+    if (row.total === 'last') return v[v.length - 1];
+    if (row.total === 'ratio') { var n = r[row.ratio[0]].reduce(function (a, b) { return a + b; }, 0), d = r[row.ratio[1]].reduce(function (a, b) { return a + b; }, 0); return (row.k === 'E' ? 100 : 1) * n / d; }
+    return null;
+  }
+  function metricsSummary() { var r = computeBook(), n = D.periods.length - 1; return 'Oct GMV ₹' + r.C[n].toFixed(1) + ' Cr · net take ' + r.E[n].toFixed(2) + '% · ' + D.databook.filter(function (x) { return x.status === 'Missing'; }).length + ' missing'; }
+  function metricsBody(c, comps) {
+    if (!c.demo) {
+      return '<div class="small muted" style="margin-bottom:10px">Once financials are in the Data Hub, Sailboard fills this table month by month. Template:</div>' +
+        '<div class="tablewrap"><table class="sheet"><thead><tr><th>Ref</th><th>Metric</th><th>Formula</th><th>Month 1</th><th>Month 2</th><th>Month 3</th></tr></thead><tbody>' +
+        [['A', '# of bookings / orders', ''], ['B', 'Average ticket size', ''], ['C', 'GMV', 'A × B'], ['D', 'Net revenue', ''], ['E', 'Take rate', 'D ÷ C']].map(function (x) { return '<tr><td class="ref">' + x[0] + '</td><td>' + x[1] + '</td><td class="formula">' + x[2] + '</td><td>—</td><td>—</td><td>—</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<div class="small muted" style="margin-top:10px">Benchmarks will be pulled for: ' + (comps.length ? comps.map(function (x) { return esc(x.name); }).join(', ') : 'no competitors yet') + '.</div>';
+    }
+    var r = computeBook(), names = comps.map(function (x) { return x.name; });
+    var rows = D.databook.map(function (row) {
+      var v = r[row.k], open = !!UI.mopen[row.k];
+      var cells = D.periods.map(function (_, i) { return '<td class="num">' + (v ? fmt(v[i], row.unit, row) : '—') + '</td>'; }).join('');
+      var mainRow = '<tr class="mrow' + (open ? ' open' : '') + (row.status === 'Missing' ? ' missing' : '') + '" data-act="mrow" data-id="' + row.k + '"><td class="ref">' + row.k + '</td><td><div style="font-weight:600">' + esc(row.name) + '</div><div class="small muted">' + esc(row.unit) + ' · ' + esc(row.source) + '</div></td><td class="formula">' + esc(row.formula || 'input') + '</td>' + cells + '<td class="num total">' + fmt(rowTotal(row, r), row.unit, row) + '</td><td>' + chip(row.status) + '</td></tr>';
+      if (!open) return mainRow;
+      var bench = (row.bench || []);
+      var inList = bench.filter(function (b) { return names.indexOf(b.comp) >= 0; });
+      var detail = '<tr class="mdetail"><td></td><td colspan="' + (D.periods.length + 4) + '"><div class="explain"><div><h5>What it measures</h5>' + esc(row.measures) + '</div><div><h5>Why it matters</h5>' + esc(row.why) + '</div><div><h5>How it\'s calculated</h5>' + esc(row.method) + '</div></div>' +
+        (v && row.calc ? '<div class="calc"><div class="small muted" style="margin-bottom:4px">Worked example · ' + D.periods[D.periods.length - 1] + '</div>' + calcLines(row, r) + '</div>' : '') +
+        (row.recon ? '<div class="subhead">Sources disagree</div><table class="tw"><thead><tr><th>Value</th><th>Source</th><th>Use</th></tr></thead><tbody>' + row.recon.map(function (x) { return '<tr><td><b>' + esc(x[0]) + '</b></td><td class="ink2">' + esc(x[1]) + '</td><td>' + chip(x[2], 't-grey') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+        '<div class="subhead">Industry benchmarks</div>' + (inList.length ? '<table class="tw"><thead><tr><th>Competitor</th><th>Value</th><th>What it is</th><th>Source</th></tr></thead><tbody>' + inList.map(function (b) { return '<tr><td>' + esc(b.comp) + '</td><td><b>' + esc(b.value) + '</b></td><td class="ink2">' + esc(b.note) + '</td><td>' + (b.indicative ? chip('Indicative · verify', 't-yellow') : (b.doc ? docLink(c, b.doc, b.source) : esc(b.source))) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="small muted">No benchmark yet for the competitors listed. Add competitors in the Competitors section.</div>') +
+        (row.gap ? '<div class="small" style="margin-top:8px;color:var(--amber)">Gap: ' + esc(G[row.gap].title) + ' — <a class="accent" href="' + cl(c, 'actionables', 'a-' + row.gap) + '">open actionable</a></div>' : '') + '</td></tr>';
+      return mainRow + detail;
+    }).join('');
+    return '<div class="small muted" style="margin-bottom:10px">Monthly, spreadsheet-style. Each derived row shows its formula; click any row for definition, a worked calculation and benchmarks. Demo figures.</div>' +
+      '<div class="tablewrap"><table class="sheet"><thead><tr><th>Ref</th><th>Metric</th><th>Formula</th>' + D.periods.map(function (p) { return '<th class="num">' + p + '</th>'; }).join('') + '<th class="num">Total / latest</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function calcLines(row, r) {
+    var i = D.periods.length - 1, B = {}; D.databook.forEach(function (x) { B[x.k] = x; });
+    var refs = (row.formula.match(/[A-Z]/g) || []);
+    var lines = refs.map(function (k) { return '<div>(' + k + ') ' + esc(B[k].name) + ' = <b>' + fmt(r[k][i], B[k].unit, B[k]) + '</b></div>'; });
+    lines.push('<div>(' + row.k + ') ' + esc(row.name) + ' = ' + esc(row.formula) + ' = <b class="accent">' + fmt(r[row.k][i], row.unit, row) + '</b></div>');
+    return lines.join('');
+  }
+  function csv() {
+    var r = computeBook(), out = [['Ref', 'Metric', 'Unit', 'Formula'].concat(D.periods).concat(['Total / latest', 'Status', 'Source'])];
+    D.databook.forEach(function (row) { var v = r[row.k]; out.push([row.k, row.name, row.unit, row.formula || 'input'].concat(D.periods.map(function (_, i) { return v ? (+v[i].toFixed(4)) : ''; })).concat([v ? +(rowTotal(row, r) || 0).toFixed(4) : '', row.status, row.source])); });
+    var text = '﻿' + out.map(function (l) { return l.map(function (x) { x = String(x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = 'waypoint-metrics.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  /* ---------------- value chain ---------------- */
+  function chainRow(vc, align) {
+    var steps = vc.steps.map(function (s, i) {
+      var hl = UI.vcHl && s.shared === UI.vcHl;
+      return (i ? '<span class="vc-arrow">›</span>' : '') + '<div class="vc-step' + (s.self ? ' self' : '') + (hl ? ' hl' : '') + '">' + (s.shared && !s.self ? '<span class="vc-shared">' + (s.shared === 'supplier' ? 'Shared supplier' : s.shared === 'partner' ? 'Shared demand' : 'Reused') + '</span>' : '') + '<span class="n">' + esc(s.name) + '</span><span class="d">' + esc(s.detail) + '</span></div>';
+    }).join('');
+    if (align) { var pad = ''; for (var k = vc.steps.length; k < align; k++) pad += '<div class="vc-step ghost" aria-hidden="true"></div><span class="vc-arrow"></span>'; steps = pad + steps; }
+    return '<div class="vc-row"><div class="vc-label"><button data-act="vc" data-v="' + vc.id + '" style="border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:15px">' + esc(vc.name) + '</button><span class="small muted">' + esc(vc.share) + '</span><span class="small ink2">Take: ' + esc(vc.take) + '</span></div><div class="vc-steps">' + steps + '</div></div>';
+  }
+  function valueChain() {
+    var seg = '<div class="segmented" style="margin-bottom:14px;flex-wrap:wrap">' + [['all', 'All · connected']].concat(D.valueChains.map(function (v) { return [v.id, v.name]; })).map(function (t) { return '<button class="' + (UI.vc === t[0] ? 'on' : '') + '" data-act="vc" data-v="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
+    if (UI.vc === 'all') return seg + '<div class="links" style="margin-bottom:14px">' + D.chainLinks.map(function (l) { return '<button class="linkcard' + (UI.vcHl === l.id ? ' on' : '') + '" data-act="vc-hl" data-v="' + l.id + '"><div style="font-weight:600;margin-bottom:4px">' + esc(l.label) + '</div><div class="small muted">' + esc(l.text) + '</div></button>'; }).join('') + '</div>' + D.valueChains.map(function (v) { return chainRow(v, 6); }).join('');
+    var v = D.valueChains.filter(function (x) { return x.id === UI.vc; })[0];
+    return seg + '<div class="small muted">' + esc(v.note) + '</div>' + chainRow(v) + '<div class="swot"><div><strong style="color:#fff">Advantage.</strong> ' + esc(v.adv) + '</div><div><strong style="color:#fff">Weakness.</strong> ' + esc(v.weak) + '</div><div><strong style="color:#fff">Threat.</strong> ' + esc(v.threat) + '</div></div>';
+  }
+
+  /* ---------------- ACTIONABLES ---------------- */
+  function viewActionables(c, aid) {
+    var all = actionables(c), q = UI.aq.toLowerCase();
+    var kinds = [['All', 'All'], ['Information gap', 'Information gaps'], ['Process gap', 'Process gaps'], ['Clarifying question', 'Clarifying'], ['Meeting prep', 'Meeting prep']];
+    var list = all.filter(function (a) { return (UI.kind === 'All' || a.kind === UI.kind) && (!q || (a.title + ' ' + a.detail).toLowerCase().indexOf(q) >= 0); });
+    list.sort(function (a, b) { return isOpen(b) - isOpen(a); });
+    var sel = aid && all.filter(function (a) { return a.id === aid; })[0];
+    var right = '<div class="search">' + I.search + '<input data-act="aq" value="' + esc(UI.aq) + '" placeholder="Search actionables" aria-label="Search actionables"></div>';
+    var seg = '<div class="segmented" style="margin-bottom:14px;flex-wrap:wrap">' + kinds.map(function (k) { var n = all.filter(function (a) { return (k[0] === 'All' || a.kind === k[0]) && isOpen(a); }).length; return '<button class="' + (UI.kind === k[0] ? 'on' : '') + '" data-act="kind" data-v="' + k[0] + '">' + k[1] + ' <span class="muted">' + n + '</span></button>'; }).join('') + '</div>';
+    var table = '<section class="card tablewrap"><table class="table"><thead><tr><th>Actionable</th><th>Type</th><th>Team</th><th>Docs</th><th>Qs</th><th>Status</th><th>Due</th></tr></thead><tbody>' +
+      list.map(function (a) { return '<tr class="row" data-href="' + cl(c, 'actionables', a.id) + '"' + (sel && sel.id === a.id ? ' style="background:var(--panel-2)"' : '') + '><td><div class="title"' + (isOpen(a) ? '' : ' style="color:var(--muted);text-decoration:line-through"') + '>' + esc(a.title) + '</div></td><td>' + chip(a.kind) + '</td><td class="ink2" style="white-space:nowrap">' + esc(teamName(a.owner)) + '</td><td class="muted">' + a.docs.length + '</td><td class="muted">' + a.questions.length + '</td><td>' + chip(a.status) + '</td><td class="muted" style="white-space:nowrap">' + esc(a.due) + '</td></tr>'; }).join('') +
+      (list.length ? '' : '<tr><td colspan="7" class="empty">Nothing here.</td></tr>') + '</tbody></table></section>';
+    return frame(c, 'actionables', head('Actionables', 'What to do next on ' + esc(c.name) + ': which team owns it, what to read, what to ask and how to prepare. Answers are verified against meeting transcripts.', right) + seg + (sel ? '<div class="split">' + table + actionDetail(c, sel) + '</div>' : table));
+  }
+  function actionDetail(c, a) {
+    var key = c.id + ':' + a.id;
+    var transcripts = docsFor(c).filter(function (d) { return d.type === 'Call transcript'; });
+    var td = a.transcript && docById(c, a.transcript);
+    var verify = a.verify ? '<div class="verify' + (a.status === 'Verified' ? ' ok' : '') + '"><div style="font-weight:600;font-size:13px;display:flex;gap:8px;align-items:center">Verification loop ' + (a.status === 'Verified' ? chip('Verified', 't-green') : '') + '</div>' +
+      (a.status === 'Verified' ? '<div class="small ink2" style="margin-top:4px">Checked against: ' + (td ? '<a class="accent" href="' + docHref(c, td.id, a.id) + '">' + esc(td.title) + '</a>' : 'source document') + '</div>' :
+        '<div class="small muted" style="margin:4px 0 8px">An answer only counts once it appears in a meeting transcript.</div>' +
+        '<div class="toolbar">' + (transcripts.length ? '<select class="status" data-kind="verify" data-id="' + a.id + '" aria-label="Verify against a transcript"><option value="">Verify against…</option>' + transcripts.map(function (t) { return '<option value="' + t.id + '">' + esc(t.title) + '</option>'; }).join('') + '</select>' : '') +
+        '<label class="btn sm" style="cursor:pointer">Upload transcript<input type="file" class="sr" data-upload="transcript" data-id="' + a.id + '"></label></div>') + '</div>' : '';
+    function sec(title, items, render) { return items.length ? '<div class="subhead">' + title + '</div>' + items.map(render).join('') : ''; }
+    var docs = a.docs.filter(function (d) { return docById(c, d); });
+    var reviewed = docs.filter(function (d) { return S.docread[key + ':' + d]; }).length;
+    return '<aside class="card pad detail"><div style="display:flex;justify-content:space-between;align-items:center">' + chip(a.kind) + '<a class="btn ghost sm" href="' + cl(c, 'actionables') + '" aria-label="Close details">' + I.x + '</a></div>' +
+      '<h2>' + esc(a.title) + '</h2><div class="small ink2">' + esc(a.detail) + '</div>' +
+      '<dl class="kv"><dt>Team</dt><dd><select class="status" data-kind="owner" data-id="' + a.id + '" aria-label="Team">' + D.teams.map(function (t) { return '<option value="' + t.id + '"' + (a.owner === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></dd>' +
+      '<dt>Status</dt><dd><select class="status" data-kind="astatus" data-id="' + a.id + '" aria-label="Status">' + (a.verify ? ['Open', 'Requested', 'Awaiting transcript', 'Verified'] : ['Open', 'Requested', 'Done']).map(function (s) { return '<option' + (s === a.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></dd>' +
+      '<dt>Due</dt><dd class="ink2">' + esc(a.due) + '</dd>' + (a.priority ? '<dt>Priority</dt><dd>' + chip(a.priority) + '</dd>' : '') + '</dl>' +
+      (docs.length ? '<div class="subhead">Docs to read · ' + reviewed + ' of ' + docs.length + ' reviewed</div>' + docs.map(function (d) { var done = !!S.docread[key + ':' + d]; return '<a class="mini doclink" href="' + docHref(c, d, a.id) + '"><span>' + (done ? '<span style="color:var(--green)">✓</span> ' : I.doc + ' ') + esc(docById(c, d).title) + '</span><span class="accent small">Open →</span></a>'; }).join('') : '') +
+      sec('Questions to be asked', a.questions, function (q) { return '<div class="mini"><span>' + esc(q) + '</span></div>'; }) +
+      sec('Meeting prep', a.prep, function (p, i) { var k = key + ':' + i, on = !!S.checks[k]; return '<label class="check' + (on ? ' done' : '') + '"><input type="checkbox" data-act="check" data-key="' + k + '"' + (on ? ' checked' : '') + '><span>' + esc(p) + '</span></label>'; }) +
+      verify +
+      '<div class="toolbar" style="margin-top:14px">' +
+      (a.verify && a.status !== 'Verified' && a.status !== 'Awaiting transcript' ? '<button class="btn sm" data-act="answered" data-id="' + a.id + '">Mark answered</button>' : '') +
+      (!a.verify && a.status !== 'Done' ? '<button class="btn sm primary" data-act="done" data-id="' + a.id + '">Mark done</button>' : '') + '</div></aside>';
+  }
+
+  /* ---------------- DATA HUB ---------------- */
+  function backLabel(h) { if (/actionables\//.test(h)) return 'actionable'; if (/actionables/.test(h)) return 'Actionables'; if (/overview/.test(h)) return 'Overview'; return 'previous page'; }
+  function viewDataHub(c, did, params) {
+    var docs = docsFor(c);
+    if (did) {
+      var d = docById(c, did);
+      if (!d) return frame(c, 'datahub', head('Not found') + '<div class="card empty">This document is not in the Data Hub.</div>');
+      var back = params.back, aid = params.a, act = aid && findAct(c, aid);
+      var banner = back ? '<div class="banner"><div>' + (act ? 'Reviewing for: <b>' + esc(act.title) + '</b>' : 'Opened from ' + esc(backLabel(back))) + '</div><div class="toolbar">' +
+        (act ? '<button class="btn sm primary" data-act="doc-done" data-a="' + aid + '" data-d="' + d.id + '" data-back="' + esc(back) + '">Mark reviewed &amp; return</button>' : '') +
+        '<a class="btn sm" href="' + esc(back) + '">' + I.back + 'Back to ' + esc(act ? 'actionable' : backLabel(back)) + '</a></div></div>' : '<a class="btn sm ghost" href="' + cl(c, 'datahub') + '" style="margin-bottom:10px">' + I.back + 'Data Hub</a>';
+      var content = d.content && d.content.length ? d.content.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') : '<div class="card empty">Preview isn\'t available for ' + esc(d.format) + ' files in this demo. The file is registered in the Data Hub' + (d.size ? ' (' + Math.max(1, Math.round(d.size / 1024)) + ' KB)' : '') + '. Upload .txt, .md or .csv to see the content here.</div>';
+      return frame(c, 'datahub', banner + '<article class="doc" style="margin-top:12px"><h1>' + esc(d.title) + '</h1><div class="linkrow" style="margin-bottom:22px">' + chip(d.type, 't-blue') + chip(d.format) + chip(d.source) + chip('Added ' + d.added + ' · ' + d.by) + '</div>' + content + '</article>');
+    }
+    var types = ['All'].concat(docs.map(function (x) { return x.type; }).filter(uniq));
+    var sources = ['All'].concat(docs.map(function (x) { return x.source; }).filter(uniq));
+    var q = UI.dq.toLowerCase();
+    var list = docs.filter(function (x) { return (UI.dtype === 'All' || x.type === UI.dtype) && (UI.dsource === 'All' || x.source === UI.dsource) && (!q || x.title.toLowerCase().indexOf(q) >= 0); });
+    var right = '<select class="status" style="height:34px;border-radius:8px" data-kind="dtype" aria-label="Filter by type">' + types.map(function (t) { return '<option' + (t === UI.dtype ? ' selected' : '') + ' value="' + esc(t) + '">' + (t === 'All' ? 'Type: all' : esc(t)) + '</option>'; }).join('') + '</select>' +
+      '<select class="status" style="height:34px;border-radius:8px" data-kind="dsource" aria-label="Filter by source">' + sources.map(function (t) { return '<option' + (t === UI.dsource ? ' selected' : '') + ' value="' + esc(t) + '">' + (t === 'All' ? 'Source: all' : esc(t)) + '</option>'; }).join('') + '</select>' +
+      '<div class="search">' + I.search + '<input data-act="dq" value="' + esc(UI.dq) + '" placeholder="Search documents" aria-label="Search documents"></div>';
+    return frame(c, 'datahub', head('Data Hub', 'All documents added to ' + esc(c.name) + ' to date. Click any document to read it.', right) +
+      '<section class="card tablewrap"><table class="table"><thead><tr><th>Title</th><th>Type</th><th>Format</th><th>Source</th><th>Added on</th><th>Added by</th><th>Status</th></tr></thead><tbody>' +
+      list.map(function (x) { return '<tr class="row" data-href="' + cl(c, 'datahub', x.id) + '"><td class="title">' + esc(x.title) + '</td><td>' + chip(x.type, 't-grey') + '</td><td class="muted" style="white-space:nowrap">' + I.doc + ' ' + esc(x.format) + '</td><td class="muted">' + esc(x.source) + '</td><td class="muted" style="white-space:nowrap">' + esc(x.added) + '</td><td class="muted">' + esc(x.by) + '</td><td>' + chip(x.status) + '</td></tr>'; }).join('') +
+      (list.length ? '' : '<tr><td colspan="7" class="empty">' + (docs.length ? 'No documents match.' : 'No documents yet — use “Append document to Data Hub” above.') + '</td></tr>') + '</tbody></table></section>');
+  }
+
+  /* ---------------- COPILOT ---------------- */
+  function chips(c) { return c.demo ? ['Prep me for the next meeting', 'What don\'t we know yet?', 'What are the red flags?', 'Why is the take rate disputed?', 'Which team should answer the most questions?', 'Summarise the Data Hub'] : ['What\'s missing for this client?', 'Draft kick-off questions', 'Summarise the Data Hub', 'What should I do next?']; }
+  function copilot(c) {
+    var msgs = UI.chats[c.id] || [];
+    var body = msgs.length ? msgs.map(function (m) { return m.role === 'user' ? '<div class="msg user">' + esc(m.text) + '</div>' : '<div class="msg bot"><div class="who">' + I.spark + 'Sailboard</div>' + m.html + '</div>'; }).join('') :
+      '<div class="cp-empty"><h3>Hi ' + esc(S.user.name) + ', what can I help you with?</h3><div class="small muted">Answers come from ' + esc(c.name) + '\'s overview, actionables and Data Hub.</div><div class="cp-chips">' + chips(c).map(function (s) { return '<button data-act="cp-ask" data-q="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div></div>';
+    return '<aside class="copilot" aria-label="Copilot"><div class="cp-head"><span class="small" style="font-weight:600">' + (msgs.length ? 'Chat · ' + esc(c.name) : 'New chat') + '</span><div class="toolbar">' + (msgs.length ? '<button class="btn ghost sm" data-act="cp-new">' + I.plus + 'New</button>' : '') + '<button class="btn ghost sm" data-act="copilot" aria-label="Close copilot">' + I.x + '</button></div></div>' +
+      '<div class="cp-body" id="cp-body">' + body + '</div><form class="cp-input" data-form="cp"><div class="cp-box"><textarea name="q" rows="2" placeholder="Ask anything about ' + esc(c.name) + '" aria-label="Ask the copilot"></textarea><div class="row"><span class="small muted">Demo · answers composed from workspace data</span><button class="send" type="submit" aria-label="Send">' + I.send + '</button></div></div></form></aside>';
+  }
+  function ul(items) { return '<ul>' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>'; }
+  function answer(c, q) {
+    var l = q.toLowerCase(), acts = actionables(c), open = acts.filter(isOpen), docs = docsFor(c), qs = questions(c);
+    function lk(href, t) { return '<a class="accent" href="' + href + '">' + esc(t) + ' →</a>'; }
+    if (/data hub|summar|documents|files/.test(l)) { var byType = {}; docs.forEach(function (d) { byType[d.type] = (byType[d.type] || 0) + 1; }); return '<p>' + docs.length + ' document(s) in the Data Hub:</p>' + ul(Object.keys(byType).map(function (t) { return esc(t) + ': ' + byType[t]; })) + lk(cl(c, 'datahub'), 'Open Data Hub'); }
+    if (/prep|meeting|kick.?off/.test(l)) { var mp = acts.filter(function (a) { return a.kind === 'Meeting prep' && isOpen(a); })[0]; if (mp) return '<p><strong>' + esc(mp.title) + '</strong> · ' + esc(mp.due) + '</p><p>' + esc(mp.detail) + '</p>' + ul(mp.prep.slice(0, 5).map(esc)) + lk(cl(c, 'actionables', mp.id), 'Open meeting prep'); }
+    if (c.demo && /red flag|risk/.test(l)) return ul(D.redFlags.map(function (f) { return esc(f.t); })) + lk(cl(c, 'overview'), 'Open flags in Overview');
+    if (c.demo && /green flag|strength/.test(l)) return ul(D.greenFlags.map(function (f) { return esc(f.t); }));
+    if (/don.?t know|missing|gap|unknown/.test(l)) { var info = open.filter(function (a) { return a.kind === 'Information gap'; }), proc = open.filter(function (a) { return a.kind === 'Process gap'; }); return '<p>' + info.length + ' information gap(s) and ' + proc.length + ' process gap(s) are open.</p>' + ul(info.concat(proc).slice(0, 7).map(function (a) { return esc(a.title) + ' <span class="muted">— ' + esc(teamName(a.owner)) + ', ' + esc(a.status) + '</span>'; })) + lk(cl(c, 'actionables'), 'Open actionables'); }
+    if (c.demo && /take.?rate|margin|bridge/.test(l)) { var r = computeBook(), n = D.periods.length - 1; return '<p>Net take rate (E = D ÷ C) is <b>' + r.E[n].toFixed(2) + '%</b> in ' + D.periods[n] + '. Other sources say 0.5–1.5% (founder essay, narrative) and 4–5% (FY27 plan, projection).</p><p>The bridge needs take rate by vertical (' + gapStatus('g2') + ').</p>'; }
+    if (/team|who/.test(l)) { var by = {}; qs.forEach(function (x) { by[x.team] = (by[x.team] || 0) + 1; }); return ul(Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).map(function (t) { return '<b>' + esc(teamName(t)) + '</b> — ' + by[t] + ' question(s)'; })) + lk(cl(c, 'overview'), 'Open questions'); }
+    if (/question|draft/.test(l)) return ul(qs.slice(0, 6).map(function (x) { return chip(x.type) + ' ' + esc(x.text); }));
+    if (/next|do now|priorit/.test(l)) return ul(open.slice(0, 4).map(function (a) { return '<a class="accent" href="' + cl(c, 'actionables', a.id) + '">' + esc(a.title) + '</a> <span class="muted">· ' + esc(a.kind) + '</span>'; }));
+    var terms = l.split(/\W+/).filter(function (w) { return w.length > 3; });
+    var found = acts.map(function (a) { return { t: a.title, h: cl(c, 'actionables', a.id), s: a.title + ' ' + a.detail, k: a.kind }; }).concat(docs.map(function (d) { return { t: d.title, h: cl(c, 'datahub', d.id), s: d.title + ' ' + (d.content || []).join(' '), k: d.type }; }))
+      .filter(function (x) { return terms.some(function (t) { return x.s.toLowerCase().indexOf(t) >= 0; }); }).slice(0, 6);
+    return found.length ? '<p>Here\'s what I found in ' + esc(c.name) + ':</p>' + ul(found.map(function (x) { return '<a class="accent" href="' + x.h + '">' + esc(x.t) + '</a> <span class="muted">· ' + esc(x.k) + '</span>'; })) : '<p>I couldn\'t find that in this workspace. Try asking about gaps, flags, meeting prep, documents or a team.</p>';
+  }
+  function ask(c, q) { var chat = UI.chats[c.id] = UI.chats[c.id] || []; chat.push({ role: 'user', text: q }); chat.push({ role: 'bot', html: answer(c, q) }); rerender(); var b = document.getElementById('cp-body'); if (b) b.scrollTop = b.scrollHeight; }
+
+  /* ---------------- router ---------------- */
+  var current = { c: null };
+  function parseHash() {
+    var h = location.hash.replace(/^#\/?/, ''), qi = h.indexOf('?'), params = {};
+    if (qi >= 0) { h.slice(qi + 1).split('&').forEach(function (p) { var kv = p.split('='); params[kv[0]] = decodeURIComponent(kv[1] || ''); }); h = h.slice(0, qi); }
+    return { parts: h.split('/').filter(Boolean), params: params };
+  }
+  function route() {
+    var r = parseHash(), parts = r.parts, html;
+    if (!S.user) { current.c = null; html = viewLogin(); }
+    else if (parts[0] === 'c' && getClient(parts[1])) {
+      var c = getClient(parts[1]); current.c = c;
+      var sec = parts[2] || 'overview';
+      html = sec === 'actionables' ? viewActionables(c, parts[3]) : sec === 'datahub' ? viewDataHub(c, parts[3], r.params) : viewOverview(c);
+    } else { current.c = null; html = viewClients(); }
+    app.innerHTML = html;
+    document.title = 'Sailboard' + (current.c ? ' · ' + current.c.name : '');
+    bindDrops();
+  }
+  function rerender() {
+    var m = document.getElementById('main'), y = m ? m.scrollTop : 0, wy = window.scrollY;
+    var cp = document.getElementById('cp-body'), cy = cp ? cp.scrollTop : 0;
+    route();
+    m = document.getElementById('main'); if (m) m.scrollTop = y; window.scrollTo(0, wy);
+    cp = document.getElementById('cp-body'); if (cp) cp.scrollTop = cy;
+  }
+  function go(h) { if (location.hash === h) rerender(); else location.hash = h; }
+  window.addEventListener('hashchange', function () { route(); var m = document.getElementById('main'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); });
+
+  function bindDrops() {
+    var drop = document.getElementById('nc-drop'); if (!drop) return;
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); captureNc(); readFiles(e.dataTransfer.files, function (fs) { UI.nc.files = UI.nc.files.concat(fs); rerender(); }); });
+  }
+  function captureNc() { if (!UI.nc) return; document.querySelectorAll('[data-nc]').forEach(function (el) { UI.nc[el.getAttribute('data-nc')] = el.value; }); document.querySelectorAll('[data-nca]').forEach(function (el) { UI.nc.answers[el.getAttribute('data-nca')] = el.value; }); }
+  function addUploads(c, docs) { S.uploads[c.id] = (S.uploads[c.id] || []).concat(docs); save(); }
+  function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+
+  /* ---------------- events ---------------- */
+  document.addEventListener('submit', function (e) {
+    var f = e.target, kind = f.getAttribute('data-form'); if (!kind) return; e.preventDefault();
+    if (kind === 'login') { var em = f.email.value.trim(), nm = em.split('@')[0].split(/[._\-+]/)[0] || 'Banker'; nm = nm[0].toUpperCase() + nm.slice(1); S.user = { email: em, name: nm, initial: nm[0] }; save(); location.hash = '#/'; route(); }
+    else if (kind === 'cp') { var q = (f.q.value || '').trim(); if (q && current.c) ask(current.c, q); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'TEXTAREA' && e.target.form && e.target.form.getAttribute('data-form') === 'cp') { e.preventDefault(); e.target.form.requestSubmit(); }
+    if (e.key === 'Enter' && e.target.id === 'nc-comp') { e.preventDefault(); document.querySelector('[data-act="nc-addcomp"]').click(); }
+    if (e.key === 'Enter' && e.target.id === 'nc-cc') { e.preventDefault(); document.querySelector('[data-act="nc-addconn"]').click(); }
+    if (e.key === 'Escape' && UI.nc) { UI.nc = null; rerender(); }
+  });
+  document.addEventListener('click', function (e) {
+    var row = e.target.closest('tr[data-href]'); if (row && !e.target.closest('a,button,select,input,label')) { go(row.getAttribute('data-href')); return; }
+    var el = e.target.closest('[data-act]'); if (!el) return;
+    var act = el.getAttribute('data-act'), id = el.getAttribute('data-id'), v = el.getAttribute('data-v'), c = current.c;
+    if (act === 'nc-close-bg' && e.target !== el) return;
+    if (['cq', 'aq', 'dq', 'check', 'q-toggle'].indexOf(act) >= 0) return;
+    if (act === 'mrow' && e.target.closest('a,button,select,input')) return;
+    e.preventDefault();
+    var key = c ? c.id + ':' + id : '';
+    if (act === 'logout') { S.user = null; save(); location.hash = '#/'; route(); }
+    else if (act === 'copilot') { S.copilot = !S.copilot; save(); rerender(); }
+    else if (act === 'cp-ask') { ask(c, el.getAttribute('data-q')); }
+    else if (act === 'cp-new') { UI.chats[c.id] = []; rerender(); }
+    /* onboarding */
+    else if (act === 'new-client') { UI.nc = { step: 1, name: '', website: '', founder: '', linkedin: '', notes: '', files: [], connectors: ['drive', 'web'], custom: [], comps: [], answers: {} }; rerender(); var n0 = document.getElementById('nc-name'); if (n0) n0.focus(); }
+    else if (act === 'nc-close' || act === 'nc-close-bg') { UI.nc = null; rerender(); }
+    else if (act === 'nc-next') { captureNc(); if (UI.nc.step === 1 && !UI.nc.name.trim()) { toast('Add a client name'); return; } UI.nc.step++; rerender(); }
+    else if (act === 'nc-back') { captureNc(); UI.nc.step--; rerender(); }
+    else if (act === 'nc-rm') { captureNc(); UI.nc.files.splice(+el.getAttribute('data-i'), 1); rerender(); }
+    else if (act === 'nc-conn') { captureNc(); var cs = UI.nc.connectors, i = cs.indexOf(id); if (i >= 0) cs.splice(i, 1); else cs.push(id); rerender(); }
+    else if (act === 'nc-addconn') { var cc = val('nc-cc'); if (!cc) return; captureNc(); UI.nc.custom.push(cc); rerender(); toast('Connector suggestion noted'); }
+    else if (act === 'nc-rmconn') { captureNc(); UI.nc.custom.splice(+el.getAttribute('data-i'), 1); rerender(); }
+    else if (act === 'nc-addcomp') { var cn = val('nc-comp'); if (!cn) return; captureNc(); UI.nc.comps.push({ name: cn }); rerender(); var f0 = document.getElementById('nc-comp'); if (f0) f0.focus(); }
+    else if (act === 'nc-rmcomp') { captureNc(); UI.nc.comps.splice(+el.getAttribute('data-i'), 1); rerender(); }
+    else if (act === 'nc-opt') { captureNc(); UI.nc.answers[el.getAttribute('data-q')] = v; rerender(); }
+    else if (act === 'nc-submit') {
+      captureNc(); var n = UI.nc, base = slug(n.name), cid = base, k2 = 2; while (getClient(cid)) cid = base + '-' + k2++;
+      S.clients.push({ id: cid, name: n.name.trim(), initials: initials(n.name), website: n.website.trim(), founder: n.founder.trim(), linkedin: n.linkedin.trim(), notes: n.notes.trim(), goal: n.answers.side || 'New mandate', created: today(), connectors: n.connectors, custom: n.custom, comps: n.comps, answers: n.answers, files: n.files });
+      save(); UI.nc = null; location.hash = '#/c/' + cid + '/overview'; toast('Client created · Sailboard is building the profile');
+    }
+    /* overview */
+    else if (act === 'sec') { S.open[key] = !secOpen(c, id); save(); rerender(); }
+    else if (act === 'sec-all') { ['mandate', 'company', 'team', 'scorecard', 'flags', 'questions', 'competitors', 'metrics', 'valuechain'].forEach(function (s) { S.open[c.id + ':' + s] = v === '1'; }); save(); rerender(); }
+    else if (act === 'dim') { UI.dopen[id] = !UI.dopen[id]; rerender(); }
+    else if (act === 'co-edit') { UI.editCompany = true; rerender(); }
+    else if (act === 'co-cancel') { UI.editCompany = false; rerender(); }
+    else if (act === 'co-save') { var o = S.company[c.id] = S.company[c.id] || {}; o.desc = val('co-desc'); UI.editCompany = false; save(); rerender(); toast('Description saved'); }
+    else if (act === 'li-save') { var li = val('li-' + id); if (!li) return; var o2 = S.company[c.id] = S.company[c.id] || {}; o2.links = o2.links || {}; o2.links[id] = li; save(); rerender(); }
+    else if (act === 'li-clear') { var o3 = S.company[c.id] = S.company[c.id] || {}; o3.links = o3.links || {}; o3.links[id] = ''; save(); rerender(); }
+    else if (act === 'q-open') { UI.qopen[id] = !UI.qopen[id]; rerender(); }
+    else if (act === 'q-edit') { UI.qedit[id] = true; rerender(); var t = document.getElementById('qe-' + id); if (t) t.focus(); }
+    else if (act === 'q-cancel') { UI.qedit[id] = false; rerender(); }
+    else if (act === 'q-save') { var tx = val('qe-' + id); if (tx) S.qtext[key] = tx; UI.qedit[id] = false; save(); rerender(); toast('Question updated'); }
+    else if (act === 'q-reset') { delete S.qtext[key]; UI.qedit[id] = false; save(); rerender(); }
+    else if (act === 'qtype') { UI.qtype = v; rerender(); }
+    else if (act === 'comp-add') { var nm2 = val('comp-name'); if (!nm2) return; var list = competitors(c); list.push({ name: nm2, kind: val('comp-kind'), geo: val('comp-geo') }); S.comps[c.id] = list; save(); rerender(); toast(nm2 + ' added · benchmarks will include it'); }
+    else if (act === 'comp-rm') { var l2 = competitors(c); l2.splice(+el.getAttribute('data-i'), 1); S.comps[c.id] = l2; save(); rerender(); }
+    else if (act === 'mrow') { UI.mopen[id] = !UI.mopen[id]; rerender(); }
+    else if (act === 'csv') { csv(); toast('Downloaded waypoint-metrics.csv'); }
+    else if (act === 'vc') { UI.vc = v; rerender(); }
+    else if (act === 'vc-hl') { UI.vcHl = UI.vcHl === v ? null : v; rerender(); }
+    else if (act === 'approve') { S.approved[c.id] = true; S.act[c.id + ':a-p4'] = 'Done'; save(); rerender(); toast('Profile approved'); }
+    else if (act === 'send-q') { var cnt = 0; questions(c).forEach(function (q) { if (q.on) { cnt++; if (q.gap && gapStatus(q.gap) === 'open') { S.gaps[q.gap] = 'requested'; S.act[c.id + ':a-' + q.gap] = 'Requested'; } } }); S.act[c.id + ':a-p3'] = 'Done'; S.sent[c.id] = true; save(); rerender(); toast(cnt + ' questions approved · linked gaps marked requested'); }
+    /* actionables & docs */
+    else if (act === 'kind') { UI.kind = v; rerender(); }
+    else if (act === 'answered') { setStatus(c, findAct(c, id), 'Awaiting transcript'); rerender(); toast('Waiting for a transcript to verify the answer'); }
+    else if (act === 'done') { setStatus(c, findAct(c, id), 'Done'); rerender(); }
+    else if (act === 'doc-done') { S.docread[c.id + ':' + el.getAttribute('data-a') + ':' + el.getAttribute('data-d')] = true; save(); location.hash = el.getAttribute('data-back'); toast('Marked reviewed'); }
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target, act = el.getAttribute('data-act'), kind = el.getAttribute('data-kind'), id = el.getAttribute('data-id'), c = current.c;
+    var upload = el.getAttribute('data-upload');
+    if (el.id === 'nc-files') { captureNc(); readFiles(el.files, function (fs) { UI.nc.files = UI.nc.files.concat(fs); rerender(); }); return; }
+    if (upload && c) {
+      readFiles(el.files, function (fs) {
+        if (upload === 'transcript') fs.forEach(function (d) { d.type = 'Call transcript'; d.status = 'Transcript'; });
+        addUploads(c, fs);
+        if (upload === 'transcript' && fs[0]) { S.verified[c.id + ':' + id] = fs[0].id; setStatus(c, findAct(c, id), 'Verified'); toast('Transcript added to the Data Hub · actionable verified'); }
+        else toast(fs.length + ' document(s) appended to the Data Hub');
+        rerender();
+      });
+      return;
+    }
+    var key = c ? c.id + ':' + id : '';
+    if (act === 'check') { S.checks[el.getAttribute('data-key')] = el.checked; save(); rerender(); }
+    else if (act === 'q-toggle') { S.qoff[key] = !el.checked; save(); rerender(); }
+    else if (kind === 'qteam') { S.qteam[key] = el.value; save(); rerender(); toast('Tagged to ' + teamName(el.value)); }
+    else if (kind === 'qteamf') { UI.qteamf = el.value; rerender(); }
+    else if (kind === 'score') { S.scores[key] = +el.value; save(); rerender(); }
+    else if (kind === 'owner') { S.owner[key] = el.value; save(); rerender(); }
+    else if (kind === 'astatus') { setStatus(c, findAct(c, id), el.value); rerender(); }
+    else if (kind === 'verify' && el.value) { S.verified[key] = el.value; setStatus(c, findAct(c, id), 'Verified'); rerender(); toast('Verified against transcript'); }
+    else if (kind === 'dtype') { UI.dtype = el.value; rerender(); }
+    else if (kind === 'dsource') { UI.dsource = el.value; rerender(); }
+  });
+  document.addEventListener('input', function (e) {
+    var act = e.target.getAttribute('data-act'); if (['cq', 'aq', 'dq'].indexOf(act) < 0) return;
+    UI[act] = e.target.value; var pos = e.target.selectionStart; rerender();
+    var n = document.querySelector('[data-act="' + act + '"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+  });
+
+  route();
+})();
