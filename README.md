@@ -8,10 +8,25 @@ There is no build step and there are no dependencies: plain HTML, CSS and JavaSc
 
 | Version | Where | What |
 |---|---|---|
-| **v5 (latest, dark mode)** | [`v5/index.html`](v5/index.html) | A self-review of v4 against all feedback so far. Adds an *At a glance* summary, a Deal snapshot, Monthly/Quarterly metrics with a growth row, a competitor comparison, banker-adjusted scores and a team breakdown before questions are sent |
+| **v6 (latest, light + dark)** | [`v6/index.html`](v6/index.html) · [live](https://praptipatra.github.io/Sailboard/v6/) | Fourth feedback round. Adds a light/dark toggle and groups the Overview into *Understand the business* vs *Ask the team*. Each scorecard dimension gets a "what the client says" view, and tailwinds/headwinds are rewritten in plain language. Also adds calendar meetings with notes capture, a first-cut narrative built from section instructions, and a reading list |
+| v5 | [`v5/index.html`](v5/index.html) | A self-review of v4 against all feedback so far. Adds an *At a glance* summary, a Deal snapshot, Monthly/Quarterly metrics with a growth row, a competitor comparison, banker-adjusted scores and a team breakdown before questions are sent |
 | v4 | [`v4/index.html`](v4/index.html) | Third feedback round: Overview is one page of collapsible sections, plus a scorecard, green and red flags, typed and editable questions tagged to teams, competitors and time-based metrics |
 | v3 | [`v3/index.html`](v3/index.html) | Login → client list → new-client onboarding → client page with a left taskbar (Overview · Actionables · Data Hub) and a toggleable copilot panel on the right |
 | v2 | [`index.html`](index.html) (root) | Light-mode copilot prototype, described below |
+
+### v6: what changed (fourth round of feedback)
+
+| Feedback | v6 change |
+|---|---|
+| Light and dark mode | A **theme toggle** in the left taskbar and on the sign-in page. The choice is remembered. |
+| Group sections: what needs the team vs what the banker reads; put Understanding and Competition together | The Overview is split into two groups. **Understand the business** holds mandate, company, team, scorecard, then **Competitors right after it**, then metrics, value chains, flags, narrative and reading. **Ask the team** holds deal items to confirm, questions and meetings. A header toggle jumps between them and shows how many items need input. |
+| Parse the deck and other materials into sections; keep "information as given by the client" in one place | Each scorecard dimension opens on **What the client says**: facts parsed from the deck, data room and call transcripts, each with its exact source (for example *Deck p.3*). **Our analysis** is a separate tab. A fictional client deck is added to the Data Hub so the sources resolve. |
+| Tailwinds and headwinds should be first principles; hard to follow | Every tailwind, headwind and dimension summary is **rewritten in plain words**, explaining how the money or the risk actually works. |
+| With email and calendar connected, list upcoming and past meetings; ask for notes when Granola has no transcript | New **Meetings** section (Google Calendar added as a connector). Upcoming meetings link to their prep. Past meetings show the Granola transcript or *No transcript found → Add notes*. Notes are saved to the Data Hub, and a matching actionable closes automatically. |
+| Codify a first-cut narrative, section by section | New **Narrative (first cut)** section covering Problem, Insight, Solution, Why now, Traction, Business model, Moat, Team and The ask. Each part is drafted from a **banker-written instruction**, cites its sources and flags what input it still needs. Both the draft and the instruction are editable, and there's a **Copy narrative** button. |
+| Reading section: sector earnings, recent comparable raises, competitor news, sector reports | New **Reading** section with those four categories. Items already in the Data Hub link straight to the document. The rest are marked *To fetch* for the Public web connector; they are placeholders, not invented sources. |
+
+Saurabh's whiteboard visualisation could not be read from here, because its contents live in the whiteboard's shared data rather than the page, so it isn't reflected yet. Everything is still fictional demo data.
 
 ### v5: what changed (gaps in v4, checked against all feedback so far)
 
