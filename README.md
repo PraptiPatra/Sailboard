@@ -8,11 +8,43 @@ There is no build step and there are no dependencies: plain HTML, CSS and JavaSc
 
 | Version | Where | What |
 |---|---|---|
-| **v6 (latest, light + dark)** | [`v6/index.html`](v6/index.html) · [live](https://praptipatra.github.io/Sailboard/v6/) | Fourth feedback round. Adds a light/dark toggle and groups the Overview into *Understand the business* vs *Ask the team*. Each scorecard dimension gets a "what the client says" view, and tailwinds/headwinds are rewritten in plain language. Also adds calendar meetings with notes capture, a first-cut narrative built from section instructions, and a reading list |
+| **v7 (latest, light + dark)** | [`v7/index.html`](v7/index.html) · [live](https://praptipatra.github.io/Sailboard/v7/) | One final action per actionable. Uploading a transcript closes the gaps it answers, and numbers that contradict earlier sources open a **Reconciliation** actionable with both sources side by side. Includes a [sample transcript](v7/samples/waypoint-afternoon-sessions-transcript.txt). The Data Hub no longer has a Status column |
+| v6 | [`v6/index.html`](v6/index.html) · [live](https://praptipatra.github.io/Sailboard/v6/) | Fourth feedback round. Adds a light/dark toggle and groups the Overview into *Understand the business* vs *Ask the team*. Each scorecard dimension gets a "what the client says" view, and tailwinds/headwinds are rewritten in plain language. Also adds calendar meetings with notes capture, a first-cut narrative built from section instructions, and a reading list |
 | v5 | [`v5/index.html`](v5/index.html) | A self-review of v4 against all feedback so far. Adds an *At a glance* summary, a Deal snapshot, Monthly/Quarterly metrics with a growth row, a competitor comparison, banker-adjusted scores and a team breakdown before questions are sent |
 | v4 | [`v4/index.html`](v4/index.html) | Third feedback round: Overview is one page of collapsible sections, plus a scorecard, green and red flags, typed and editable questions tagged to teams, competitors and time-based metrics |
 | v3 | [`v3/index.html`](v3/index.html) | Login → client list → new-client onboarding → client page with a left taskbar (Overview · Actionables · Data Hub) and a toggleable copilot panel on the right |
 | v2 | [`index.html`](index.html) (root) | Light-mode copilot prototype, described below |
+
+### v7: what changed
+
+**One thing to do per actionable.** The Status and "Verify against…" dropdowns and the "Mark answered" button are gone. Each actionable has a single primary action:
+
+| Actionable | The one action |
+|---|---|
+| Information gap, clarifying question | **Upload transcript** |
+| Meeting prep | **Upload meeting transcript** |
+| Meeting with no transcript | **Add notes** |
+| Founder questions pending | **Review & send questions** |
+| Profile not approved | **Approve profile** |
+| Other process gaps | **Mark done** |
+| Reconciliation | **Pick the number** for the data pack: transcript, previous source, or both (different dates) |
+
+**Transcripts are parsed on upload, wherever they come in** (an actionable or the top-bar "Append to Data Hub"):
+- The actionable you uploaded from closes.
+- Any open gap the transcript answers closes too, showing the value found and the exact line.
+- Any number that contradicts an earlier source creates a new **Reconciliation** actionable. It shows:
+  - the new value and quote from the transcript, side by side with the previous value and quote from its source (deck page or data room);
+  - both documents, scrolled to the highlighted line;
+  - a clarifying question, added automatically to Overview → Questions and tagged to the right team.
+- A summary banner lists what was closed, answered and flagged.
+
+**Try it.** Open **Actionables → Prep: Afternoon sessions → Upload meeting transcript** and upload [`v7/samples/waypoint-afternoon-sessions-transcript.txt`](v7/samples/waypoint-afternoon-sessions-transcript.txt) (there's also a download link in the panel). It closes the prep and answers three gaps: top-3 partner share 58%, bank sales cycle ~5 months, and activation 2.1% of MAU. It also flags two conflicts:
+- **Live partners:** 22 in the call vs 18 on deck p.8.
+- **Reward-funded share:** ~10% in the call vs ~23–27% in the data room.
+
+The parser is a rule-based demo of what a reasoning model would do.
+
+**Data Hub:** the Status column is removed.
 
 ### v6: what changed (fourth round of feedback)
 
