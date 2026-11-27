@@ -51,6 +51,8 @@
 
   /* ---------------- persisted state ---------------- */
   var KEY = 'sailboard-v7-state';
+  /* Demo reset: open the page with ?reset to start again from a clean state. */
+  if (/[?&]reset(=|&|$)/.test(location.search)) { try { localStorage.removeItem(KEY); } catch (e) {} history.replaceState(null, '', location.pathname + location.hash); }
   var S = { user: null, clients: [], gaps: {}, act: {}, owner: {}, checks: {}, verified: {}, uploads: {}, qoff: {}, qteam: {}, qtext: {}, open: {}, scores: {}, comps: {}, company: {}, docread: {}, sent: {}, approved: {}, copilot: true, theme: 'dark', meetnotes: {}, narr: {}, narrHow: {}, recs: {}, ans: {} };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in saved) S[k] = saved[k]; } catch (e) {}
   if (window.innerWidth <= 1100) S.copilot = false;
