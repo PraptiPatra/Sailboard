@@ -207,11 +207,18 @@
    * The Gemini key lives on the server (server.js). The browser talks to /api/*. If the page is
    * opened without the server (e.g. GitHub Pages), AI is off and the demo behaves as in v8. */
   var AI = { on: false, offline: true, model: '', needsCode: false };
+  /* Where the API lives: the same site when the server hosts the page, or the server named in
+   * assets/config.js (SB_API) when the page is a static copy, e.g. on GitHub Pages. */
+  var API_BASE = String(window.SB_API || '').replace(/\/+$/, ''), TOKEN_KEY = 'sailboard-v9-token';
+  function apiHeaders(json) { var h = json ? { 'Content-Type': 'application/json' } : {}, t = localStorage.getItem(TOKEN_KEY); if (t) h.Authorization = 'Bearer ' + t; return h; }
   function api(path, body) {
-    return fetch(path, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401 && path !== '/api/login') sessionExpired(); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+    return fetch(API_BASE + path, { method: body ? 'POST' : 'GET', credentials: API_BASE ? 'omit' : 'same-origin', headers: apiHeaders(!!body), body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) {
+        if (!/json/.test(r.headers.get('Content-Type') || '')) throw new Error('No Sailboard server at this address');
+        return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401 && path !== '/api/login') sessionExpired(); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); if (j.token) localStorage.setItem(TOKEN_KEY, j.token); return j; });
+      });
   }
-  function sessionExpired() { if (!S.user) return; S.user = null; save(); toast('Your session ended. Please sign in again.'); location.hash = '#/'; route(); }
+  function sessionExpired() { localStorage.removeItem(TOKEN_KEY); if (!S.user) return; S.user = null; save(); toast('Your session ended. Please sign in again.'); location.hash = '#/'; route(); }
 
   /* ---- the client profile: AI output, per key, layered over the demo data ---- */
   var DIM_NAMES = { team: 'Team & founder-market fit', market: 'Market', product: 'Product & technology', traction: 'Traction', competition: 'Competition', model: 'Business model', moat: 'Moat & defensibility', financials: 'Financials & unit economics' };
@@ -439,7 +446,7 @@
       (AI.needsCode ? '<label class="lbl" for="code" style="margin-top:12px">Access code</label><input class="input" id="code" name="code" type="password" required autocomplete="current-password" placeholder="Given to you by the Sailboard team">' : '') +
       (UI.loginErr ? '<div class="small" style="color:var(--red);margin-top:8px">' + esc(UI.loginErr) + '</div>' : '') +
       '<button class="btn primary" style="width:100%;justify-content:center;height:40px;margin-top:14px" type="submit">Continue</button>' +
-      '<p class="small muted" style="margin:14px 0 0;text-align:center">' + (AI.offline ? 'Offline demo · no server, AI off · data stays in this browser' : AI.on ? 'AI by Google Gemini · demo data only · your workspace stays in this browser' : 'Server running, AI not configured') + '</p></form></div>';
+      '<p class="small muted" style="margin:14px 0 0;text-align:center">' + (AI.waking ? 'Waking the AI server… you can sign in now; AI switches on when it answers' : AI.offline ? 'Offline demo · no server, AI off · data stays in this browser' : AI.on ? 'AI by Google Gemini · demo data only · your workspace stays in this browser' : 'Server running, AI not configured') + '</p></form></div>';
   }
 
   /* ---------------- CLIENTS ---------------- */
@@ -1117,7 +1124,7 @@
       else msg.html = md(msg.text) + (err ? '<div class="small" style="color:var(--amber)">' + esc(err) + '</div>' : '');
       rerender(); scrollChat();
     }
-    fetch('/api/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client: c.name, context: workspaceContext(c), messages: hist }) }).then(function (r) {
+    fetch(API_BASE + '/api/chat', { method: 'POST', credentials: API_BASE ? 'omit' : 'same-origin', headers: apiHeaders(true), body: JSON.stringify({ client: c.name, context: workspaceContext(c), messages: hist }) }).then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401) sessionExpired(); throw new Error(j.error || ('HTTP ' + r.status)); });
       msg.model = r.headers.get('X-Model') || 'Gemini';
       var reader = r.body.getReader(), dec = new TextDecoder(), buf = '';
@@ -1243,7 +1250,7 @@
     e.preventDefault();
     var key = c ? c.id + ':' + id : '';
     if (act === 'theme') { S.theme = S.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); rerender(); return; }
-    if (act === 'logout') { if (!AI.offline) api('/api/logout', {}).catch(function () {}); S.user = null; save(); location.hash = '#/'; route(); }
+    if (act === 'logout') { if (!AI.offline) api('/api/logout', {}).catch(function () {}); localStorage.removeItem(TOKEN_KEY); S.user = null; save(); location.hash = '#/'; route(); }
     else if (act === 'copilot') { S.copilot = !S.copilot; save(); rerender(); }
     else if (act === 'cp-ask') { ask(c, el.getAttribute('data-q')); }
     else if (act === 'cp-new') { UI.chats[c.id] = []; rerender(); }
@@ -1365,9 +1372,15 @@
     var n = document.querySelector('[data-act="' + act + '"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
   });
 
-  /* boot */
+  /* boot: ask the server what it can do. A sleeping free-tier server can take a minute to wake, so after
+   * a few seconds the page draws in demo mode and switches to AI when the server answers. */
+  var booted = false;
+  function boot() { if (!booted) { booted = true; route(); } }
+  var bootWait = setTimeout(function () { if (!booted) { AI = { on: false, offline: true, waking: true, model: '', needsCode: false }; boot(); } }, API_BASE ? 5000 : 15000);
   api('/api/health').then(function (h) {
+    clearTimeout(bootWait);
     AI = { on: !!h.ai, offline: false, model: h.model || '', needsCode: !!h.needsCode };
     if (S.user && !h.signedIn) { S.user = null; save(); }
-  }, function () { AI = { on: false, offline: true, model: '', needsCode: false }; }).then(route);
+    if (booted) { route(); toast(AI.on ? 'AI server connected' : 'Server connected, AI not configured'); } else boot();
+  }, function () { clearTimeout(bootWait); if (!booted) { AI = { on: false, offline: true, model: '', needsCode: false }; boot(); } });
 })();
