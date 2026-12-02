@@ -1,0 +1,22 @@
+Waypoint x Banker team — Afternoon sessions (sales, growth & market)
+Date: Fri 27 Nov 2026, 2:00 pm IST
+Attendees: Dev (Sales & partnerships), Isha (Growth), Alex (Banker), Sam (Banker)
+Source: Granola transcript (sample, fictional)
+
+[00:00:40] Alex: Thanks for making time. We want to close a few open items before the data pack goes out.
+[00:01:15] Dev: Sure. Happy to walk through pipeline and partner numbers.
+[00:02:30] Alex: Let's start with partners. How many are live today?
+[00:02:48] Dev: We're at 22 live partners as of this week. Two banks went live in November.
+[00:04:05] Sam: And how concentrated is GMV across them?
+[00:04:20] Dev: Top three partners are about 58% of GMV right now. The largest one is a neobank.
+[00:06:10] Alex: How long does a bank take from first meeting to live, versus a fintech?
+[00:06:32] Dev: A bank takes about 5 months from first meeting to go-live; a fintech is closer to 6 weeks.
+[00:08:15] Dev: We have three banks in final legal review and five fintechs in integration.
+[00:10:02] Alex: Isha, on activation inside partner apps?
+[00:10:25] Isha: In the first 90 days, roughly 2.1% of a partner's MAU make at least one booking.
+[00:12:40] Sam: How much of fintech volume is paid with reward points?
+[00:13:05] Isha: Rewards are maybe 10% of fintech GMV now — we cut back on points-funded promos.
+[00:15:30] Alex: Useful. Anything else we should know for the market section?
+[00:16:02] Isha: Card-linked travel stores are growing fast; two issuers asked us for proposals this month.
+[00:18:45] Alex: Great. We'll send a short list of follow-ups by email.
+[00:19:10] Dev: Sounds good.
