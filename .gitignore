@@ -1,0 +1,5 @@
+# Secrets: the Gemini key and access code live here, never in git
+.env
+.env.*
+!.env.example
+node_modules/

@@ -1,0 +1,13 @@
+{
+  "name": "sailboard-v9",
+  "version": "9.0.0",
+  "private": true,
+  "description": "Sailboard Banker OS v9: the front end plus a small server that keeps the Gemini key and runs the AI analysis.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
