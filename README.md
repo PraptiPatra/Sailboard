@@ -8,7 +8,7 @@ There is no build step and there are no dependencies: plain HTML, CSS and JavaSc
 
 | Version | Where | What |
 |---|---|---|
-| **v9 (latest)** | [`v9/`](v9/) · needs its server (see below) | A working platform. A small Node server holds the Gemini key, so the whole site runs on AI. It builds a new client's profile from uploaded files: summary, discrepancy, scorecard, flags, questions, key figures with an Excel download, gaps and competitors. It reads call transcripts, and the copilot answers through the server. Every Overview section has a **Refresh with AI** button. Sign-in uses an access code |
+| **v9 (latest)** | [`v9/index.html`](v9/index.html) · [live](https://praptipatra.github.io/Sailboard/v9/) · AI needs its server (see below) | A working platform. A small Node server holds the Gemini key, so the whole site runs on AI. It builds a new client's profile from uploaded files: summary, discrepancy, scorecard, flags, questions, key figures with an Excel download, gaps and competitors. It reads call transcripts, and the copilot answers through the server. Every Overview section has a **Refresh with AI** button. Sign-in uses an access code |
 | v8 | [`v8/index.html`](v8/index.html) · [live](https://praptipatra.github.io/Sailboard/v8/) | Fifth feedback round. Each section gets one sources link at the end. A company summary is written with the company-intro prompt. Key figures come monthly, quarterly or for the last 12 months, with highlights and an Excel (.xlsx) download. The copilot can connect to Google Gemini's free tier. Actionables split into pending calls, information and data points. Questions split into missing data points vs general. The copilot is optional, and the layout is calmer |
 | v7 | [`v7/index.html`](v7/index.html) · [live](https://praptipatra.github.io/Sailboard/v7/) | One final action per actionable. Uploading a transcript closes the gaps it answers, and numbers that contradict earlier sources open a **Reconciliation** actionable with both sources side by side. Includes a [sample transcript](v7/samples/waypoint-afternoon-sessions-transcript.txt). The Data Hub no longer has a Status column |
 | v6 | [`v6/index.html`](v6/index.html) · [live](https://praptipatra.github.io/Sailboard/v6/) | Fourth feedback round. Adds a light/dark toggle and groups the Overview into *Understand the business* vs *Ask the team*. Each scorecard dimension gets a "what the client says" view, and tailwinds/headwinds are rewritten in plain language. Also adds calendar meetings with notes capture, a first-cut narrative built from section instructions, and a reading list |
@@ -38,6 +38,14 @@ v9 is v8 plus a server ([`v9/server.js`](v9/server.js), Node 18+, no dependencie
 3. Open http://localhost:8787 and sign in with any email and the access code.
 
 Without the server (for example, opening `index.html` directly), v9 falls back to the v8 demo behaviour with AI off.
+
+**The GitHub Pages copy** ([live](https://praptipatra.github.io/Sailboard/v9/))
+
+GitHub Pages only serves static files, so it cannot hold the Gemini key or run the server. The Pages copy calls the AI server named in [`v9/assets/config.js`](v9/assets/config.js), which defaults to `https://sailboard.onrender.com`. Sign-in there returns a token that the page sends with each request, so it works across sites. The server only accepts pages from `ALLOWED_ORIGINS`, which defaults to `https://praptipatra.github.io`.
+
+- Until the Render server exists, the Pages copy runs as the offline demo with AI off.
+- If Render gives the service a different address, put that address in `config.js` and push.
+- A sleeping free server takes about a minute to wake. The page draws in demo mode after 5 seconds and switches AI on when the server answers.
 
 **Put it online (Render, free)**
 

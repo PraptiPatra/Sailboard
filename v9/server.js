@@ -8,7 +8,8 @@
  * - /api/analyze   build a client profile, refresh one section, or read a transcript (JSON out)
  *
  * Config comes from environment variables, or from v9/.env when running locally:
- *   GEMINI_API_KEY (required for AI), SAILBOARD_ACCESS_CODE, SESSION_SECRET, GEMINI_MODEL, PORT
+ *   GEMINI_API_KEY (required for AI), SAILBOARD_ACCESS_CODE, SESSION_SECRET, GEMINI_MODEL, PORT,
+ *   ALLOWED_ORIGINS (other sites whose pages may call this API, e.g. the GitHub Pages copy)
  */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -21,6 +22,8 @@ const KEY = process.env.GEMINI_API_KEY || '';
 const CODE = process.env.SAILBOARD_ACCESS_CODE || '';
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const PORT = +process.env.PORT || 8787;
+/* Pages served from another site (GitHub Pages) call the API cross-origin and sign in with a bearer token. */
+const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://praptipatra.github.io').split(',').map(function (o) { return o.trim().replace(/\/$/, ''); }).filter(Boolean);
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/';
 /* Tried in order on every call; a busy (503), retired (404) or slow model falls through to the next. */
 const MODELS = (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []).concat(['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest']).filter(function (m, i, a) { return a.indexOf(m) === i; });
@@ -32,7 +35,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 function sign(v) { return crypto.createHmac('sha256', SECRET).update(v).digest('base64url'); }
 function makeSession(email) { const p = Buffer.from(JSON.stringify({ e: email, t: Date.now() })).toString('base64url'); return p + '.' + sign(p); }
 function readSession(req) {
-  const m = (req.headers.cookie || '').match(/(?:^|;\s*)sb_session=([^;]+)/); if (!m) return null;
+  const bearer = (req.headers.authorization || '').match(/^Bearer\s+([\w.-]+)$/);
+  const m = bearer || (req.headers.cookie || '').match(/(?:^|;\s*)sb_session=([^;]+)/); if (!m) return null;
   const [p, s] = m[1].split('.'); if (!p || !s) return null;
   const a = Buffer.from(sign(p)), b = Buffer.from(s); if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try { const o = JSON.parse(Buffer.from(p, 'base64url').toString()); return Date.now() - o.t < 30 * 864e5 ? o : null; } catch (e) { return null; }
@@ -159,6 +163,13 @@ function serveStatic(req, res) {
 const server = http.createServer(async function (req, res) {
   const url = new URL(req.url, 'http://x'), route = url.pathname;
   if (!route.startsWith('/api/')) return req.method === 'GET' ? serveStatic(req, res) : send(res, 405, { error: 'Method not allowed' });
+  const origin = req.headers.origin;
+  if (origin && ORIGINS.indexOf(origin) >= 0) {
+    res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Model'); res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
     if (route === '/api/health') return send(res, 200, { ai: !!KEY, model: MODEL, models: MODELS, needsCode: !!CODE, signedIn: !!readSession(req) });
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
@@ -168,8 +179,8 @@ const server = http.createServer(async function (req, res) {
       const b = await body(req, 10000), email = String(b.email || '').trim().slice(0, 200);
       if (!/^[^@\s]+@[^@\s]+$/.test(email)) return send(res, 400, { error: 'Enter a work email.' });
       if (CODE && !sameCode(b.code)) { recent.push(Date.now()); loginTries.set(ip, recent); return send(res, 401, { error: 'That access code is not right.' }); }
-      const secure = (req.headers['x-forwarded-proto'] || '').indexOf('https') === 0;
-      return send(res, 200, { ok: true }, { 'Set-Cookie': 'sb_session=' + makeSession(email) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000' + (secure ? '; Secure' : '') });
+      const secure = (req.headers['x-forwarded-proto'] || '').indexOf('https') === 0, tok = makeSession(email);
+      return send(res, 200, { ok: true, token: tok }, { 'Set-Cookie': 'sb_session=' + tok + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000' + (secure ? '; Secure' : '') });
     }
     if (route === '/api/logout') return send(res, 200, { ok: true }, { 'Set-Cookie': 'sb_session=; Path=/; Max-Age=0' });
     const sess = readSession(req); if (!sess) return send(res, 401, { error: 'Please sign in again.' });
